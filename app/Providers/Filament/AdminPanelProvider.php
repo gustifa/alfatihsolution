@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Resources\AiSettingResource;
 use App\Filament\Resources\CompanyProfileResource;
 use App\Filament\Resources\ConsultationOrderResource;
 use App\Filament\Resources\PortfolioResource;
@@ -87,6 +88,7 @@ class AdminPanelProvider extends PanelProvider
                 PortfolioResource::class,
                 ProductResource::class,
                 PostResource::class,
+                AiSettingResource::class,
                 UserResource::class,
             ])
             ->pages([

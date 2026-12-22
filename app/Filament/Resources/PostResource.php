@@ -3,22 +3,31 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\PostResource\Pages;
+use App\Models\AiSetting;
 use App\Models\Post;
+use App\Services\AiArticleGeneratorService;
+use Exception;
 use Filament\Forms;
+use Filament\Forms\Components\Actions;
+use Filament\Forms\Components\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
+use Filament\Forms\Set;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use FilamentTiptapEditor\Enums\TiptapOutput;
 use FilamentTiptapEditor\TiptapEditor;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class PostResource extends Resource
@@ -56,6 +65,81 @@ class PostResource extends Resource
                 Hidden::make('author_id')
                     ->default(fn () => auth()->id()),
 
+                // Tombol Generator Draf Artikel AI (Smart Load Balancer & Multi-Provider)
+                Actions::make([
+                    Action::make('generate_ai_draft')
+                        ->label('✨ Buat Draf Artikel AI')
+                        ->icon('heroicon-o-sparkles')
+                        ->color('primary')
+                        ->modalHeading('Generator Draf Artikel SEO & AdSense')
+                        ->modalDescription('Pilih mode Otomatis (Smart Load Balance) atau pilih API AI tertentu. Hasil akan masuk sebagai Draft agar dapat Anda sunting dan tambahkan pengalaman lapangan sebelum dipublikasikan.')
+                        ->modalSubmitActionLabel('Generate Draf Sekarang')
+                        ->form([
+                            Select::make('ai_setting_id')
+                                ->label('Mode / Mesin API AI')
+                                ->options(function () {
+                                    if (! Schema::hasTable('ai_settings')) {
+                                        return [];
+                                    }
+
+                                    $items = AiSetting::where('is_active', true)
+                                        ->orderByDesc('is_default')
+                                        ->get()
+                                        ->mapWithKeys(fn ($item) => [
+                                            (string) $item->id => "{$item->name} (" . strtoupper($item->provider) . " - {$item->model})",
+                                        ])
+                                        ->toArray();
+
+                                    return ['auto' => '⚡ Otomatis (Smart Load Balance Semua API & Model Aktif)'] + $items;
+                                })
+                                ->default('auto')
+                                ->required()
+                                ->helperText('Mode Otomatis akan mencarikan model & API yang paling lengang jika salah satu server AI sedang padat.'),
+
+                            TextInput::make('topic')
+                                ->label('Topik atau Judul Ide Artikel')
+                                ->placeholder('Contoh: Cara Mengatasi Laptop Lemot Saat Buka Banyak Aplikasi')
+                                ->required(),
+
+                            TextInput::make('keywords')
+                                ->label('Kata Kunci Target SEO (Opsional)')
+                                ->placeholder('Contoh: cara mengatasi laptop lemot, servis laptop bukittinggi'),
+                        ])
+                        ->action(function (array $data, Set $set) {
+                            try {
+                                $settingId = ($data['ai_setting_id'] ?? 'auto') === 'auto'
+                                    ? null
+                                    : (int) $data['ai_setting_id'];
+
+                                $result = app(AiArticleGeneratorService::class)->generateDraft(
+                                    $data['topic'],
+                                    $data['keywords'] ?? '',
+                                    $settingId
+                                );
+
+                                $set('title', $result['title']);
+                                $set('slug', Str::slug($result['title']));
+                                $set('content', $result['content']);
+                                $set('meta_title', $result['title']);
+                                $set('meta_description', $result['meta_description']);
+                                $set('meta_keywords', $data['keywords'] ?? '');
+                                $set('status', 'draft');
+
+                                Notification::make()
+                                    ->title('Draf Artikel Berhasil Dibuat!')
+                                    ->body("Dihasilkan oleh {$result['used_provider']} menggunakan model {$result['used_model']}.")
+                                    ->success()
+                                    ->send();
+                            } catch (Exception $e) {
+                                Notification::make()
+                                    ->title('Gagal Membuat Draf AI')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
+                ])->columnSpanFull(),
+
                 Grid::make(3)->schema([
                     // Kolom Kiri: Konten Utama (Lebar 2/3)
                     Section::make('Konten Artikel & Tutorial')
@@ -64,7 +148,7 @@ class PostResource extends Resource
                                 ->label('Judul Artikel')
                                 ->required()
                                 ->live(onBlur: true)
-                                ->afterStateUpdated(fn (string $operation, $state, Forms\Set $set) => $operation === 'create' ? $set('slug', Str::slug($state)) : null),
+                                ->afterStateUpdated(fn (string $operation, $state, Set $set) => $operation === 'create' ? $set('slug', Str::slug($state)) : null),
 
                             TextInput::make('slug')
                                 ->required()
@@ -102,7 +186,14 @@ class PostResource extends Resource
                                     ->label('Gambar Utama (Thumbnail)')
                                     ->image()
                                     ->disk('public')
-                                    ->directory('posts/thumbnails'),
+                                    ->directory('posts/thumbnails')
+                                    ->imageEditor()
+                                    ->imageResizeMode('cover')
+                                    ->imageResizeTargetWidth('1200')
+                                    ->imageResizeTargetHeight('675')
+                                    ->imageResizeUpscale(false)
+                                    ->maxSize(8192)
+                                    ->helperText('Otomatis dikompres ke rasio 16:9 (1200x675px) agar loading cepat.'),
 
                                 Select::make('category_id')
                                     ->label('Kategori')
@@ -142,7 +233,7 @@ class PostResource extends Resource
                             ->schema([
                                 TextInput::make('meta_title')
                                     ->label('Meta Title (Opsional)'),
-                                Forms\Components\Textarea::make('meta_description')
+                                Textarea::make('meta_description')
                                     ->label('Meta Description')
                                     ->rows(3)
                                     ->maxLength(160),
