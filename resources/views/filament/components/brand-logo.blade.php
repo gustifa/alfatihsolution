@@ -4,23 +4,22 @@
     $namaBrand = $company?->nama_perusahaan ?? 'ALFATIH SOLUTION';
 @endphp
 
-<div class="flex items-center gap-2.5 h-full">
+<div style="display: flex; align-items: center; gap: 10px; max-width: 185px; overflow: hidden;">
     @if ($logoUrl)
         <img src="{{ $logoUrl }}"
              alt="Logo {{ $namaBrand }}"
-             style="width: 30px; height: 30px;"
-             class="rounded-lg object-contain bg-white p-0.5 border border-slate-200 shrink-0">
+             style="width: 32px; height: 32px; border-radius: 8px; object-fit: contain; background: #ffffff; padding: 2px; border: 1px solid #e2e8f0; flex-shrink: 0;">
     @else
-        <div style="width: 30px; height: 30px; background: linear-gradient(135deg, #2563eb, #4f46e5);"
-             class="rounded-lg text-white font-extrabold text-[11px] flex items-center justify-center shrink-0">
+        <div style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #2563eb, #4f46e5); color: #ffffff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
             {{ strtoupper(substr($namaBrand, 0, 2)) }}
         </div>
     @endif
-    <div class="flex flex-col justify-center leading-none">
-        <span class="font-extrabold text-xs tracking-tight text-slate-900 uppercase">
+
+    <div style="display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.2;">
+        <span style="font-size: 13px; font-weight: 800; color: #0f172a; letter-spacing: -0.01em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
             {{ $namaBrand }}
         </span>
-        <span class="text-[10px] font-semibold text-indigo-600 mt-0.5">
+        <span style="font-size: 10.5px; font-weight: 600; color: #4f46e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
             Admin Panel
         </span>
     </div>

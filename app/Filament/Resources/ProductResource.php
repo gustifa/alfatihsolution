@@ -19,15 +19,15 @@ class ProductResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-book-open';
 
+    protected static ?string $navigationGroup = 'Konten & Etalase Web';
+
+    protected static ?int $navigationSort = 4;
+
     protected static ?string $navigationLabel = 'Modul & Produk IT';
 
     protected static ?string $modelLabel = 'Produk Modul';
 
     protected static ?string $pluralModelLabel = 'Katalog Modul Ajar';
-
-    protected static ?string $navigationGroup = 'Manajemen Modul & Aset';
-
-    protected static ?int $navigationSort = 2;
 
     public static function form(Form $form): Form
     {
@@ -191,9 +191,8 @@ class ProductResource extends Resource
                     ->weight('semibold')
                     ->color(fn ($record) => $record->is_free ? 'success' : 'primary'),
 
-                Tables\Columns\IconColumn::make('is_active')
+                Tables\Columns\ToggleColumn::make('is_active')
                     ->label('Aktif')
-                    ->boolean()
                     ->alignCenter(),
 
                 Tables\Columns\TextColumn::make('created_at')

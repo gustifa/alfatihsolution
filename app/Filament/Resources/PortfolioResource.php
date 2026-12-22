@@ -4,7 +4,6 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\PortfolioResource\Pages;
 use App\Models\Portfolio;
-use App\Models\Service;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Set;
@@ -17,17 +16,17 @@ class PortfolioResource extends Resource
 {
     protected static ?string $model = Portfolio::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-briefcase';
+    protected static ?string $navigationIcon = 'heroicon-o-photo';
+
+    protected static ?string $navigationGroup = 'Konten & Etalase Web';
+
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $navigationLabel = 'Portofolio Proyek';
 
     protected static ?string $modelLabel = 'Portofolio';
 
     protected static ?string $pluralModelLabel = 'Katalog Portofolio';
-
-    protected static ?string $navigationGroup = 'Manajemen Portofolio';
-
-    protected static ?int $navigationSort = 1;
 
     public static function form(Form $form): Form
     {
@@ -107,6 +106,7 @@ class PortfolioResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('tanggal_selesai', 'desc')
             ->columns([
                 Tables\Columns\ImageColumn::make('gambar_utama')
                     ->label('Thumbnail')
@@ -124,7 +124,7 @@ class PortfolioResource extends Resource
                 Tables\Columns\TextColumn::make('service.nama_layanan')
                     ->label('Layanan')
                     ->badge()
-                    ->color('primary')
+                    ->color('indigo')
                     ->placeholder('Umum'),
 
                 Tables\Columns\TextColumn::make('klien')
@@ -132,9 +132,8 @@ class PortfolioResource extends Resource
                     ->searchable()
                     ->placeholder('-'),
 
-                Tables\Columns\IconColumn::make('is_featured')
+                Tables\Columns\ToggleColumn::make('is_featured')
                     ->label('Featured')
-                    ->boolean()
                     ->alignCenter(),
 
                 Tables\Columns\TextColumn::make('tanggal_selesai')
@@ -155,6 +154,13 @@ class PortfolioResource extends Resource
                     ->falseLabel('Bukan Featured'),
             ])
             ->actions([
+                Tables\Actions\Action::make('demo')
+                    ->label('Demo')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->color('info')
+                    ->url(fn (Portfolio $record): ?string => $record->url_demo)
+                    ->openUrlInNewTab()
+                    ->visible(fn (Portfolio $record): bool => filled($record->url_demo)),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
             ])

@@ -16,17 +16,17 @@ class ServiceResource extends Resource
 {
     protected static ?string $model = Service::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-wrench-screwdriver';
+    protected static ?string $navigationIcon = 'heroicon-o-sparkles';
+
+    protected static ?string $navigationGroup = 'Konten & Etalase Web';
+
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $navigationLabel = 'Layanan Jasa';
 
     protected static ?string $modelLabel = 'Layanan';
 
     protected static ?string $pluralModelLabel = 'Katalog Layanan';
-
-    protected static ?string $navigationGroup = 'Manajemen Layanan';
-
-    protected static ?int $navigationSort = 1;
 
     public static function form(Form $form): Form
     {
@@ -143,9 +143,8 @@ class ServiceResource extends Resource
                     ->tooltip(fn ($record) => $record->deskripsi_singkat)
                     ->color('gray'),
 
-                Tables\Columns\IconColumn::make('is_active')
+                Tables\Columns\ToggleColumn::make('is_active')
                     ->label('Aktif')
-                    ->boolean()
                     ->alignCenter(),
 
                 Tables\Columns\TextColumn::make('updated_at')

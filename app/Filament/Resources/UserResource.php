@@ -3,61 +3,78 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\UserResource\Pages;
-use App\Filament\Resources\UserResource\RelationManagers;
 use App\Models\User;
 use Filament\Forms;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
-use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
-
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Select;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
 use Illuminate\Support\Facades\Hash;
 
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
-    // 3. Masukkan ke dalam grup dropdown (Folder)
-    protected static ?string $navigationGroup = 'Data Induk';
+    protected static ?string $navigationIcon = 'heroicon-o-users';
 
-    // 4. Atur urutan menu (angka lebih kecil = posisi lebih atas)
-    protected static ?int $navigationSort = 20;
+    protected static ?string $navigationGroup = 'Pengguna & Hak Akses';
 
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $navigationLabel = 'Manajemen User';
+
+    protected static ?string $modelLabel = 'Pengguna';
+
+    protected static ?string $pluralModelLabel = 'Manajemen Pengguna';
+
+    public static function getNavigationBadge(): ?string
+    {
+        return (string) static::getModel()::count();
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'primary';
+    }
 
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
-                TextInput::make('name')
-                ->label('Nama Lengkap')
-                ->required(),
-            
-            TextInput::make('email')
-                ->email()
-                ->unique(ignoreRecord: true)
-                ->required(),
-            
-            TextInput::make('password')
-                ->password()
-                ->dehydrateStateUsing(fn ($state) => Hash::make($state))
-                ->dehydrated(fn ($state) => filled($state))
-                ->required(fn (string $context): bool => $context === 'create')
-                ->label('Password (Isi untuk mereset)'),
-            
-            // Integrasi dengan Filament Shield untuk pengaturan Multi-Role
-            Select::make('roles')
-                ->relationship('roles', 'name')
-                ->multiple()
-                ->preload()
-                ->searchable()
-                ->label('Hak Akses (Role)'),
+                Forms\Components\Section::make('Informasi Akun Pengguna')
+                    ->schema([
+                        TextInput::make('name')
+                            ->label('Nama Lengkap')
+                            ->required()
+                            ->maxLength(255),
+
+                        TextInput::make('email')
+                            ->label('Alamat Email')
+                            ->email()
+                            ->unique(ignoreRecord: true)
+                            ->required()
+                            ->maxLength(255),
+
+                        TextInput::make('password')
+                            ->password()
+                            ->revealable()
+                            ->dehydrateStateUsing(fn ($state) => Hash::make($state))
+                            ->dehydrated(fn ($state) => filled($state))
+                            ->required(fn (string $context): bool => $context === 'create')
+                            ->label('Password')
+                            ->helperText('Kosongkan saat edit jika tidak ingin mengubah password'),
+
+                        Select::make('roles')
+                            ->relationship('roles', 'name')
+                            ->multiple()
+                            ->preload()
+                            ->searchable()
+                            ->label('Hak Akses (Role)'),
+                    ])->columns(2),
             ]);
     }
 
@@ -66,33 +83,39 @@ class UserResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')
-                ->searchable()
-                ->sortable()
-                ->label('Nama'),
-            
+                    ->searchable()
+                    ->sortable()
+                    ->weight('bold')
+                    ->label('Nama'),
+
                 TextColumn::make('email')
                     ->searchable()
+                    ->copyable()
                     ->label('Email'),
-                
+
                 TextColumn::make('roles.name')
                     ->badge()
+                    ->color('indigo')
                     ->label('Role'),
-                
-                // Kolom visual untuk mendeteksi status Online/Offline
+
                 IconColumn::make('is_online')
                     ->label('Status')
                     ->boolean()
-                    ->getStateUsing(fn ($record) => $record->isOnline())
+                    ->alignCenter()
+                    ->getStateUsing(fn ($record) => method_exists($record, 'isOnline') ? $record->isOnline() : false)
                     ->trueIcon('heroicon-o-signal')
                     ->falseIcon('heroicon-o-signal-slash')
                     ->trueColor('success')
                     ->falseColor('gray'),
             ])
             ->filters([
-                //
+                Tables\Filters\SelectFilter::make('roles')
+                    ->label('Filter Role')
+                    ->relationship('roles', 'name'),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -103,9 +126,7 @@ class UserResource extends Resource
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array

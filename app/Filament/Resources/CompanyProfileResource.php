@@ -16,9 +16,21 @@ class CompanyProfileResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-building-office-2';
 
+    protected static ?string $navigationGroup = 'Konten & Etalase Web';
+
+    protected static ?int $navigationSort = 1;
+
     protected static ?string $navigationLabel = 'Profil Perusahaan';
 
+    protected static ?string $modelLabel = 'Profil Perusahaan';
+
     protected static ?string $pluralModelLabel = 'Profil Perusahaan';
+
+    // Karena profil perusahaan bersifat tunggal (1 record), sembunyikan tombol Create jika sudah ada data
+    public static function canCreate(): bool
+    {
+        return static::getModel()::count() === 0;
+    }
 
     public static function form(Form $form): Form
     {
@@ -123,18 +135,12 @@ class CompanyProfileResource extends Resource
             ->actions([
                 Tables\Actions\EditAction::make(),
             ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                ]),
-            ]);
+            ->bulkActions([]);
     }
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array

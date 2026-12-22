@@ -2,6 +2,16 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Resources\CompanyProfileResource;
+use App\Filament\Resources\ConsultationOrderResource;
+use App\Filament\Resources\PortfolioResource;
+use App\Filament\Resources\PostResource;
+use App\Filament\Resources\ProductResource;
+use App\Filament\Resources\ServiceResource;
+use App\Filament\Resources\ServiceTicketResource;
+use App\Filament\Resources\TestimonialResource;
+use App\Filament\Resources\UserResource;
+use App\Filament\Widgets\AdminStatsOverview;
 use App\Filament\Widgets\WelcomeBannerWidget;
 use App\Models\CompanyProfile;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
@@ -9,6 +19,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
 use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -32,11 +43,19 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->navigationGroups([
-                'Manajemen Web',
-                'Data Induk',
-                'Operasional & Presensi',
-                'Filament Shield',
-                'Sistem',
+                NavigationGroup::make('Layanan & Klien')
+                    ->icon('heroicon-o-briefcase'),
+
+                NavigationGroup::make('Konten & Etalase Web')
+                    ->icon('heroicon-o-globe-alt'),
+
+                NavigationGroup::make('Pengguna & Hak Akses')
+                    ->icon('heroicon-o-shield-check')
+                    ->collapsed(),
+
+                NavigationGroup::make('Sistem')
+                    ->icon('heroicon-o-cog-6-tooth')
+                    ->collapsed(),
             ])
             ->login()
             ->brandName(fn () => CompanyProfile::first()?->nama_perusahaan ?? 'Al-Fatih Solution')
@@ -55,14 +74,25 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->sidebarWidth('16.5rem')
             ->darkMode(false)
-            ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
-            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
+            // Daftarkan hanya Resource milik Al-Fatih Solution (menu sekolah otomatis hilang)
+            ->resources([
+                ConsultationOrderResource::class,
+                ServiceTicketResource::class,
+                TestimonialResource::class,
+                CompanyProfileResource::class,
+                ServiceResource::class,
+                PortfolioResource::class,
+                ProductResource::class,
+                PostResource::class,
+                UserResource::class,
+            ])
+            // Daftarkan hanya halaman Dashboard (halaman kustom sekolah otomatis hilang)
             ->pages([
                 Pages\Dashboard::class,
             ])
             ->widgets([
                 WelcomeBannerWidget::class,
-                \App\Filament\Widgets\AdminStatsOverview::class,
+                AdminStatsOverview::class,
             ])
             ->middleware([
                 EncryptCookies::class,
