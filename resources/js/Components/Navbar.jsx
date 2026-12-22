@@ -46,7 +46,7 @@ export default function Navbar() {
               <img
                 src={logoUrl}
                 alt={`Logo ${namaPerusahaan}`}
-                className="w-11 h-11 md:w-12 md:h-12 object-contain bg-white rounded-xl p-1 shadow-sm group-hover:scale-105 transition"
+                className="w-11 h-11 md:w-12 md:h-12 object-contain rounded-xl p-1 group-hover:scale-105 transition"
               />
             ) : (
               <div className="w-11 h-11 md:w-12 md:h-12 bg-blue-600 rounded-xl flex items-center justify-center text-white font-extrabold text-sm shadow-sm group-hover:bg-blue-500 transition">
