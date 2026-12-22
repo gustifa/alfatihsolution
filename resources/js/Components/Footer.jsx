@@ -14,13 +14,15 @@ export default function Footer() {
 
     const navigasiUtama = [
         { nama: 'Beranda', url: '/' },
+        { nama: 'Tentang Kami', url: '/tentang-kami' },
         { nama: 'Blog & Tutorial', url: '/berita' },
-        { nama: 'Layanan Kami', url: '/#services' },
-        { nama: 'Produk & Modul Ajar', url: '/#products' },
+        { nama: 'Layanan Kami', url: '/#layanan' },
+        { nama: 'Produk & Modul Ajar', url: '/#produk' },
         { nama: 'Cek Status Servis', url: '/#tracking' },
     ];
 
     const halamanLegal = [
+        { nama: 'Tentang Kami (About Us)', url: '/tentang-kami' },
         { nama: 'Kebijakan Privasi (Privacy Policy)', url: '/privacy-policy' },
         { nama: 'Sanggahan (Disclaimer)', url: '/disclaimer' },
         { nama: 'Syarat & Ketentuan (Terms)', url: '/terms' },
@@ -121,10 +123,12 @@ export default function Footer() {
                 </div>
             </div>
 
-            {/* Copyright & Disclaimer Singkat */}
+            {/* Copyright & Tautan Wajib AdSense */}
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pt-6 border-t border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-slate-500">
                 <p>&copy; {new Date().getFullYear()} {namaPerusahaan}. All rights reserved.</p>
-                <div className="flex gap-4">
+                <div className="flex flex-wrap justify-center gap-3 sm:gap-4">
+                    <Link href="/tentang-kami" className="hover:text-slate-300">Tentang Kami</Link>
+                    <span>•</span>
                     <Link href="/privacy-policy" className="hover:text-slate-300">Privacy Policy</Link>
                     <span>•</span>
                     <Link href="/disclaimer" className="hover:text-slate-300">Disclaimer</Link>

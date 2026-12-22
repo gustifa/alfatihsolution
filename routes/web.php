@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\TrackingController;
+use App\Models\CompanyProfile;
 use App\Models\Post;
 use App\Models\Service;
 use App\Models\Product;
@@ -34,7 +35,7 @@ Route::get('/berita/{slug}', [PublicController::class, 'beritaDetail'])->name('b
 
 /*
 |--------------------------------------------------------------------------
-| 3. Sitemap XML Dinamis & Halaman Legal Wajib Google AdSense
+| 3. Sitemap XML Dinamis & Halaman Legal/Profil Wajib Google AdSense
 |--------------------------------------------------------------------------
 */
 Route::get('/sitemap.xml', function () {
@@ -50,8 +51,8 @@ Route::get('/sitemap.xml', function () {
     $xml = '<?xml version="1.0" encoding="UTF-8"?>';
     $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
 
-    // Halaman Utama & Statis
-    $staticUrls = ['/', '/berita', '/privacy-policy', '/disclaimer', '/terms'];
+    // Halaman Utama & Statis (termasuk /tentang-kami)
+    $staticUrls = ['/', '/tentang-kami', '/berita', '/privacy-policy', '/disclaimer', '/terms'];
     foreach ($staticUrls as $url) {
         $xml .= '<url><loc>' . url($url) . '</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>';
     }
@@ -79,7 +80,17 @@ Route::get('/sitemap.xml', function () {
     return response($xml, 200)->header('Content-Type', 'application/xml');
 })->name('sitemap');
 
+Route::get('/tentang-kami', fn () => Inertia::render('About', [
+    'company' => CompanyProfile::first(),
+    'seo' => [
+        'title' => 'Tentang Kami - Al-Fatih Solution | Software House & IT Solution',
+        'description' => 'Mengenal lebih dekat Al-Fatih Solution, Software House dan penyedia layanan IT di Bukittinggi, Sumatera Barat.',
+        'url' => url('/tentang-kami'),
+    ]
+]))->name('about');
+
 Route::get('/privacy-policy', fn () => Inertia::render('Legal/PrivacyPolicy', [
+    'company' => CompanyProfile::first(),
     'seo' => [
         'title' => 'Kebijakan Privasi - Al-Fatih Solution',
         'description' => 'Kebijakan privasi dan perlindungan data pengunjung website Al-Fatih Solution.',

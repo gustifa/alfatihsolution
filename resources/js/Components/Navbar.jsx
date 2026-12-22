@@ -5,8 +5,9 @@ import { motion } from "framer-motion";
 export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Mengambil data global profil Al-Fatih Solution & auth dari HandleInertiaRequests.php
-  const { profil, auth } = usePage().props;
+  // Mengambil data global profil Al-Fatih Solution, auth & URL aktif
+  const { url, props } = usePage();
+  const { profil, auth } = props;
 
   const namaPerusahaan = profil?.nama || "Al-Fatih Solution";
   const slogan = profil?.slogan || "Software House & IT Solution";
@@ -22,11 +23,18 @@ export default function Navbar() {
 
   const navMenus = [
     { label: "Beranda", href: "/" },
+    { label: "Tentang Kami", href: "/tentang-kami" },
     { label: "Layanan", href: "/#layanan" },
     { label: "Portofolio", href: "/#portofolio" },
     { label: "Produk & Modul", href: "/#produk" },
     { label: "Blog & Tutorial", href: "/berita" },
   ];
+
+  const isActive = (href) => {
+    if (href === "/") return url === "/";
+    if (href.startsWith("/#")) return false;
+    return url.startsWith(href);
+  };
 
   return (
     <nav className="bg-slate-900 text-white shadow-lg sticky top-0 z-50 border-b border-slate-800">
@@ -56,12 +64,16 @@ export default function Navbar() {
           </Link>
 
           {/* KANAN: Menu Desktop */}
-          <div className="hidden md:flex space-x-7 text-sm font-medium items-center">
+          <div className="hidden lg:flex space-x-6 text-sm font-medium items-center">
             {navMenus.map((item, idx) => (
               <Link
                 key={idx}
                 href={item.href}
-                className="text-slate-200 hover:text-blue-400 transition"
+                className={`transition ${
+                  isActive(item.href)
+                    ? "text-blue-400 font-bold"
+                    : "text-slate-200 hover:text-blue-400"
+                }`}
               >
                 {item.label}
               </Link>
@@ -85,7 +97,7 @@ export default function Navbar() {
           </div>
 
           {/* Tombol Mobile */}
-          <div className="md:hidden flex items-center">
+          <div className="lg:hidden flex items-center">
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -124,14 +136,18 @@ export default function Navbar() {
         <motion.div
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
-          className="md:hidden bg-slate-800 px-4 pt-2 pb-6 space-y-2 shadow-inner border-t border-slate-700"
+          className="lg:hidden bg-slate-800 px-4 pt-2 pb-6 space-y-2 shadow-inner border-t border-slate-700"
         >
           {navMenus.map((item, idx) => (
             <Link
               key={idx}
               href={item.href}
               onClick={() => setIsMobileMenuOpen(false)}
-              className="block px-3 py-2.5 rounded-lg text-base font-medium text-slate-200 hover:bg-slate-700 hover:text-blue-400 transition"
+              className={`block px-3 py-2.5 rounded-lg text-base font-medium transition ${
+                isActive(item.href)
+                  ? "bg-slate-700 text-blue-400 font-bold"
+                  : "text-slate-200 hover:bg-slate-700 hover:text-blue-400"
+              }`}
             >
               {item.label}
             </Link>
