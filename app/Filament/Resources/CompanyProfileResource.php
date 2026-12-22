@@ -54,15 +54,23 @@ class CompanyProfileResource extends Resource
                             ->disk('public')
                             ->directory('company')
                             ->imageEditor()
-                            ->maxSize(2048)
-                            ->helperText('Format PNG transparan atau JPG (Rekomendasi rasio 1:1, maks 2MB).'),
+                            ->imageResizeMode('contain')
+                            ->imageResizeTargetWidth('512')
+                            ->imageResizeTargetHeight('512')
+                            ->imageResizeUpscale(false)
+                            ->maxSize(10240)
+                            ->helperText('Otomatis dikompres ke ukuran optimal 512x512px (mendukung PNG transparan, maks file mentah 10MB).'),
                         Forms\Components\FileUpload::make('favicon')
                             ->label('Favicon Tab Browser')
                             ->image()
                             ->disk('public')
                             ->directory('company')
-                            ->maxSize(512)
-                            ->helperText('Ikon kecil pada tab browser (Format PNG/ICO, rasio 1:1, maks 512KB).'),
+                            ->imageResizeMode('contain')
+                            ->imageResizeTargetWidth('128')
+                            ->imageResizeTargetHeight('128')
+                            ->imageResizeUpscale(false)
+                            ->maxSize(5120)
+                            ->helperText('Otomatis dikompres ke ukuran ikon tab 128x128px (Format PNG/ICO).'),
                     ])->columns(2),
 
                 Forms\Components\Section::make('Kontak & Alamat Resmi')
