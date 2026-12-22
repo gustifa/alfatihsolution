@@ -15,6 +15,7 @@ use App\Filament\Widgets\AdminStatsOverview;
 use App\Filament\Widgets\WelcomeBannerWidget;
 use App\Models\CompanyProfile;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use BezhanSalleh\FilamentShield\Resources\RoleResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -38,6 +39,9 @@ class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
+        RoleResource::navigationGroup('Pengguna & Hak Akses');
+        RoleResource::navigationSort(2);
+
         return $panel
             ->default()
             ->id('admin')
@@ -74,7 +78,6 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->sidebarWidth('16.5rem')
             ->darkMode(false)
-            // Daftarkan hanya Resource milik Al-Fatih Solution (menu sekolah otomatis hilang)
             ->resources([
                 ConsultationOrderResource::class,
                 ServiceTicketResource::class,
@@ -86,7 +89,6 @@ class AdminPanelProvider extends PanelProvider
                 PostResource::class,
                 UserResource::class,
             ])
-            // Daftarkan hanya halaman Dashboard (halaman kustom sekolah otomatis hilang)
             ->pages([
                 Pages\Dashboard::class,
             ])
