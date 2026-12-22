@@ -2,6 +2,9 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Widgets\WelcomeBannerWidget;
+use App\Models\CompanyProfile;
+use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -10,16 +13,15 @@ use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Widgets;
+use Filament\Support\Enums\MaxWidth;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Illuminate\Support\Facades\Blade;
-use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
-use App\Filament\Widgets\DashboardStatsOverview;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -30,30 +32,37 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->navigationGroups([
-                'Data Induk',
                 'Manajemen Web',
+                'Data Induk',
                 'Operasional & Presensi',
                 'Filament Shield',
                 'Sistem',
             ])
             ->login()
-            ->brandName(fn () => \App\Models\CompanyProfile::first()?->nama_perusahaan ?? 'Al-Fatih Solution')
+            ->brandName(fn () => CompanyProfile::first()?->nama_perusahaan ?? 'Al-Fatih Solution')
+            ->brandLogo(fn () => view('filament.components.brand-logo'))
             ->favicon(function () {
-                $logo = \App\Models\CompanyProfile::first()?->favicon ?? null;
+                $fav = CompanyProfile::first()?->favicon ?? CompanyProfile::first()?->logo ?? null;
 
-                return $logo ? asset('storage/' . $logo) : asset('favicon.ico');
+                return $fav ? asset('storage/' . $fav) : asset('favicon.ico');
             })
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::Indigo,
+                'gray' => Color::Slate,
             ])
+            ->font('Plus Jakarta Sans')
+            ->maxContentWidth(MaxWidth::Full)
+            ->sidebarCollapsibleOnDesktop()
+            ->sidebarWidth('16.5rem')
+            ->darkMode(false)
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([
                 Pages\Dashboard::class,
             ])
-            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
-                Widgets\AccountWidget::class,
+                WelcomeBannerWidget::class,
+                \App\Filament\Widgets\AdminStatsOverview::class,
             ])
             ->middleware([
                 EncryptCookies::class,
@@ -70,10 +79,107 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
             ])
             ->plugins([
-                FilamentShieldPlugin::make()
+                FilamentShieldPlugin::make(),
             ])
+            // 1. Topbar Atas: Badge Versi, Identitas Perusahaan & Tombol Cepat
             ->renderHook(
-                'panels::body.end',
+                PanelsRenderHook::USER_MENU_BEFORE,
+                fn (): string => Blade::render('
+                    @php
+                        $company = \App\Models\CompanyProfile::first();
+                    @endphp
+                    <div class="hidden lg:flex items-center gap-3 mr-2">
+                        <span style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
+                            <span style="background:#4f46e5;" class="w-1.5 h-1.5 rounded-full"></span>
+                            AFS v2.0 • Production
+                        </span>
+
+                        <div class="text-left leading-tight border-l border-slate-200 pl-3">
+                            <div class="text-xs font-bold text-slate-800">
+                                {{ $company->nama_perusahaan ?? "Al-Fatih Solution" }}
+                            </div>
+                            <div class="text-[10px] text-slate-500">
+                                {{ $company->slogan ?? "Software House & IT Solution" }}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 ml-2 pl-3 border-l border-slate-200">
+                            <a href="{{ url("/") }}" target="_blank"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
+                                <x-heroicon-o-globe-alt class="w-4 h-4 text-indigo-600" />
+                                <span>Lihat Website</span>
+                            </a>
+                            <a href="{{ url("/berita") }}" target="_blank"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
+                                <x-heroicon-o-newspaper class="w-4 h-4 text-blue-600" />
+                                <span>Blog Publik</span>
+                            </a>
+                        </div>
+                    </div>
+                ')
+            )
+            // 2. Footer Sidebar: Otomatis Menyesuaikan saat Sidebar Terbuka maupun Terlipat (Collapsed)
+            ->renderHook(
+                PanelsRenderHook::SIDEBAR_FOOTER,
+                fn (): string => Blade::render('
+                    @if(auth()->check())
+                        <div x-data class="px-3 pb-3 pt-2 border-t border-slate-100">
+                            {{-- Tampilan Penuh saat Sidebar Terbuka --}}
+                            <div x-show="$store.sidebar.isOpen"
+                                 style="background:#f8fafc; border:1px solid #e2e8f0;"
+                                 class="px-2.5 py-2 rounded-xl flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0 flex-1">
+                                    <div style="background:#0f172a;"
+                                         class="w-8 h-8 rounded-full text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                                        {{ strtoupper(substr(auth()->user()->name, 0, 2)) }}
+                                    </div>
+                                    <div class="min-w-0 flex-1 leading-tight">
+                                        <p class="text-xs font-bold text-slate-800 truncate">
+                                            {{ ucwords(auth()->user()->name) }}
+                                        </p>
+                                        <p class="text-[10px] text-slate-500 truncate">
+                                            {{ auth()->user()->email }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <form method="POST" action="{{ filament()->getLogoutUrl() }}" class="shrink-0">
+                                    @csrf
+                                    <button type="submit" title="Keluar"
+                                            class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                                        <x-heroicon-o-arrow-right-on-rectangle class="w-4 h-4" />
+                                    </button>
+                                </form>
+                            </div>
+
+                            {{-- Tampilan Ringkas saat Sidebar Dilipat (Collapsed) --}}
+                            <div x-show="!$store.sidebar.isOpen" x-cloak class="flex justify-center">
+                                <div title="{{ ucwords(auth()->user()->name) }}"
+                                     style="background:#0f172a;"
+                                     class="w-9 h-9 rounded-full text-white font-bold text-xs flex items-center justify-center">
+                                    {{ strtoupper(substr(auth()->user()->name, 0, 2)) }}
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+                ')
+            )
+            // 3. CSS Kustom untuk Mempercantik Sidebar, Topbar & Spacing
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => '<style>
+                    .fi-sidebar { background-color: #ffffff !important; border-right: 1px solid #e2e8f0 !important; }
+                    .fi-sidebar-header { background-color: #ffffff !important; border-bottom: 1px solid #f1f5f9 !important; }
+                    .fi-topbar nav { background-color: #ffffff !important; border-bottom: 1px solid #e2e8f0 !important; box-shadow: none !important; }
+                    .fi-sidebar-item-active a { background-color: #eef2ff !important; color: #4338ca !important; font-weight: 700 !important; border-radius: 0.75rem !important; }
+                    .fi-sidebar-item-active svg { color: #4338ca !important; }
+                    .fi-sidebar-item a { border-radius: 0.75rem !important; transition: all 0.15s ease; }
+                    .fi-main { background-color: #f8fafc !important; }
+                </style>'
+            )
+            // 4. SweetAlert2 Global Listener
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
                 fn (): string => Blade::render('
                     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
                     <script>
