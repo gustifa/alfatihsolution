@@ -9,33 +9,160 @@ use App\Models\Testimonial;
 use App\Models\ServiceTicket;
 use App\Models\ConsultationOrder;
 use App\Models\Post;
+use App\Models\Category;
 use App\Models\CompanyProfile;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class PublicController extends Controller
 {
-    public function index()
+    private function getFormattedProfil()
     {
         $profil = CompanyProfile::first();
 
+        if (!$profil) {
+            return [
+                'nama' => 'Al-Fatih Solution',
+                'slogan' => 'Software House & IT Solution',
+                'logo' => null,
+                'favicon' => null,
+                'alamat' => 'Indonesia',
+                'telepon' => '081234567890',
+                'email' => 'admin@alfatihsolution.com',
+                'hero_tagline' => 'Solusi Pembuatan Web, Aplikasi, Modul Ajar & Servis IT',
+                'hero_title' => 'Tingkatkan Produktivitas Digital & Kebutuhan Teknologi Anda',
+                'hero_subtitle' => '',
+                'whatsapp_admin' => '6281234567890',
+            ];
+        }
+
+        return [
+            'nama' => $profil->nama_perusahaan,
+            'slogan' => $profil->slogan,
+            'logo' => $profil->logo ? asset('storage/' . $profil->logo) : null,
+            'favicon' => $profil->favicon ? asset('storage/' . $profil->favicon) : null,
+            'alamat' => $profil->alamat,
+            'telepon' => $profil->telepon,
+            'email' => $profil->email,
+            'hero_tagline' => $profil->hero_tagline,
+            'hero_title' => $profil->hero_title,
+            'hero_subtitle' => $profil->hero_subtitle,
+            'whatsapp_admin' => $profil->whatsapp_admin ?: ($profil->telepon ? preg_replace('/[^0-9]/', '', $profil->telepon) : '6281234567890'),
+        ];
+    }
+
+    public function index()
+    {
+        $profilData = $this->getFormattedProfil();
+
         return Inertia::render('Home', [
-            'profil' => $profil ? [
-                'nama' => $profil->nama_perusahaan,
-                'slogan' => $profil->slogan,
-                'alamat' => $profil->alamat,
-                'telepon' => $profil->telepon,
-                'email' => $profil->email,
-                'hero_tagline' => $profil->hero_tagline,
-                'hero_title' => $profil->hero_title,
-                'hero_subtitle' => $profil->hero_subtitle,
-                'whatsapp_admin' => $profil->whatsapp_admin ?: ($profil->telepon ? preg_replace('/[^0-9]/', '', $profil->telepon) : '6281234567890'),
-            ] : null,
+            'profil' => $profilData,
+            'seo' => [
+                'title' => $profilData['nama'] . ' - ' . $profilData['slogan'],
+                'description' => $profilData['hero_subtitle'] ?: $profilData['hero_tagline'],
+                'keywords' => 'software house, jasa pembuatan website, aplikasi sekolah, modul ajar, servis komputer',
+                'image' => $profilData['logo'] ?? asset('images/logo.png'),
+                'url' => url('/'),
+                'type' => 'website',
+            ],
             'services' => Service::where('is_active', true)->orderBy('urutan')->get(),
             'portfolios' => Portfolio::with('service')->where('is_featured', true)->latest()->take(6)->get(),
             'products' => Product::where('is_active', true)->latest()->take(6)->get(),
             'testimonials' => Testimonial::where('is_published', true)->orderByDesc('is_featured')->take(6)->get(),
-            'posts' => class_exists(Post::class) ? Post::latest()->take(3)->get() : [],
+            'posts' => Post::with(['category', 'author'])
+                ->where('status', 'published')
+                ->where(function ($q) {
+                    $q->whereNull('published_at')
+                      ->orWhere('published_at', '<=', now());
+                })
+                ->orderByRaw('COALESCE(published_at, created_at) DESC')
+                ->take(3)
+                ->get(),
+        ]);
+    }
+
+    public function berita(Request $request)
+    {
+        $profilData = $this->getFormattedProfil();
+
+        $query = Post::with(['category', 'author'])
+            ->where('status', 'published')
+            ->where(function ($q) {
+                $q->whereNull('published_at')
+                  ->orWhere('published_at', '<=', now());
+            });
+
+        if ($request->filled('kategori')) {
+            $query->whereHas('category', fn ($q) => $q->where('slug', $request->kategori));
+        }
+
+        if ($request->filled('q')) {
+            $search = $request->q;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'ilike', "%{$search}%")
+                  ->orWhere('content', 'ilike', "%{$search}%");
+            });
+        }
+
+        $posts = $query->orderByRaw('COALESCE(published_at, created_at) DESC')
+            ->paginate(9)
+            ->withQueryString();
+
+        $categories = Category::withCount(['posts' => fn ($q) => $q->where('status', 'published')])->get();
+
+        return Inertia::render('Berita', [
+            'profil' => $profilData,
+            'posts' => $posts,
+            'categories' => $categories,
+            'filters' => $request->only(['kategori', 'q']),
+            'seo' => [
+                'title' => 'Blog & Artikel Teknologi, Edukasi & Servis IT | ' . $profilData['nama'],
+                'description' => 'Kumpulan tutorial pemrograman web, panduan modul ajar kurikulum merdeka, dan tips perawatan serta servis perangkat IT.',
+                'keywords' => 'blog teknologi, tutorial laravel, modul ajar, tips servis komputer',
+                'image' => $profilData['logo'] ?? asset('images/logo.png'),
+                'url' => url('/berita'),
+                'type' => 'website',
+            ],
+        ]);
+    }
+
+    public function beritaDetail($slug)
+    {
+        $profilData = $this->getFormattedProfil();
+
+        $post = Post::with(['category', 'author', 'tags'])
+            ->where('slug', $slug)
+            ->where('status', 'published')
+            ->firstOrFail();
+
+        // Artikel terkait untuk memperkuat internal linking SEO & pageviews AdSense
+        $relatedPosts = Post::with(['category', 'author'])
+            ->where('status', 'published')
+            ->where('id', '!=', $post->id)
+            ->when($post->category_id, fn ($q) => $q->where('category_id', $post->category_id))
+            ->orderByRaw('COALESCE(published_at, created_at) DESC')
+            ->take(3)
+            ->get();
+
+        $metaTitle = ($post->meta_title ?: $post->title) . ' | ' . $profilData['nama'];
+        $metaDesc = $post->meta_description ?: Str::limit(strip_tags($post->content), 155);
+        $metaImage = $post->featured_image
+            ? (str_starts_with($post->featured_image, 'http') ? $post->featured_image : asset('storage/' . $post->featured_image))
+            : ($profilData['logo'] ?? asset('images/default-berita.jpg'));
+
+        return Inertia::render('BeritaDetail', [
+            'profil' => $profilData,
+            'post' => $post,
+            'relatedPosts' => $relatedPosts,
+            'seo' => [
+                'title' => $metaTitle,
+                'description' => $metaDesc,
+                'keywords' => $post->meta_keywords ?? '',
+                'image' => $metaImage,
+                'url' => url('/berita/' . $post->slug),
+                'type' => 'article',
+            ],
         ]);
     }
 

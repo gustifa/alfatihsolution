@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { Head } from "@inertiajs/react";
+import { Head, Link } from "@inertiajs/react";
 import Swal from "sweetalert2";
 
-// Import Slices Komponen dari folder HomeSections
+// Import Slices Komponen dari folder HomeSections & Components
 import Header from "./HomeSections/Header";
 import HeroSection from "./HomeSections/HeroSection";
 import ServicesSection from "./HomeSections/ServicesSection";
@@ -12,6 +12,8 @@ import TestimonialsSection from "./HomeSections/TestimonialsSection";
 import ContactSection from "./HomeSections/ContactSection";
 import TrackingModal from "./HomeSections/TrackingModal";
 import ScrollToTop from "./HomeSections/ScrollToTop";
+import Footer from "@/Components/Footer";
+import PostThumbnail from "@/Components/PostThumbnail";
 
 export default function Home({
   profil = null,
@@ -21,10 +23,11 @@ export default function Home({
   testimonials = [],
   posts = [],
 }) {
-  // Normalisasi Data Profil Perusahaan
+  // Normalisasi Data Profil Perusahaan (termasuk logo dinamis dari Filament)
   const company = {
     nama: profil?.nama || "Al-Fatih Solution",
     slogan: profil?.slogan || "Software House & IT Solution",
+    logo: profil?.logo || null,
     alamat: profil?.alamat || "Bukittinggi, Sumatera Barat",
     telepon: profil?.telepon || "081234567890",
     email: profil?.email || "admin@alfatihsolution.com",
@@ -200,7 +203,7 @@ export default function Home({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 antialiased selection:bg-blue-600 selection:text-white relative">
-      <Head title={`${company.nama} | ${company.slogan}`} />
+      <Head title={`${company.nama} - ${company.slogan}`} />
 
       {/* 1. Header Navigasi */}
       <Header
@@ -231,10 +234,89 @@ export default function Home({
       {/* 5. Seksi Katalog Modul Ajar & Produk IT */}
       <ProductsSection products={products} company={company} />
 
-      {/* 6. Seksi Ulasan & Testimoni Klien */}
+      {/* 6. Seksi Artikel & Tutorial Terbaru (Internal Linking SEO & AdSense) */}
+      {posts.length > 0 && (
+        <section id="blog" className="py-20 bg-white border-t border-slate-100">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+              <div>
+                <span className="inline-block px-3 py-1 text-xs font-semibold tracking-wider text-blue-600 uppercase bg-blue-50 rounded-full mb-3">
+                  Wawasan & Tutorial IT
+                </span>
+                <h2 className="text-3xl font-bold text-slate-900">
+                  Artikel & Panduan Terbaru
+                </h2>
+                <p className="mt-2 text-slate-600 max-w-2xl">
+                  Pelajari tutorial pengembangan web, panduan penyusunan modul ajar kurikulum, serta tips perawatan perangkat IT.
+                </p>
+              </div>
+              <Link
+                href="/berita"
+                className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700 transition"
+              >
+                Lihat Semua Artikel →
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              {posts.map((post) => (
+                <article
+                  key={post.id}
+                  className="bg-slate-50 rounded-2xl overflow-hidden border border-slate-200/80 hover:shadow-lg transition-all flex flex-col"
+                >
+                  <Link
+                    href={`/berita/${post.slug}`}
+                    className="block aspect-video bg-slate-900 overflow-hidden"
+                  >
+                    <PostThumbnail
+                      image={post.featured_image}
+                      title={post.title}
+                      category={post.category?.name}
+                      companyName={company.nama}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                    />
+                  </Link>
+                  <div className="p-6 flex-1 flex flex-col">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 mb-3">
+                      {post.category && (
+                        <span className="px-2.5 py-0.5 bg-blue-100 text-blue-700 font-medium rounded-md">
+                          {post.category.name}
+                        </span>
+                      )}
+                      <span>•</span>
+                      <time>
+                        {new Date(post.published_at || post.created_at).toLocaleDateString("id-ID", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </time>
+                    </div>
+                    <h3 className="text-lg font-bold text-slate-900 mb-2 line-clamp-2 hover:text-blue-600 transition">
+                      <Link href={`/berita/${post.slug}`}>{post.title}</Link>
+                    </h3>
+                    <p className="text-sm text-slate-600 line-clamp-3 mb-4 flex-1">
+                      {post.meta_description ||
+                        post.content.replace(/<[^>]+>/g, "").slice(0, 130) + "..."}
+                    </p>
+                    <Link
+                      href={`/berita/${post.slug}`}
+                      className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 mt-auto"
+                    >
+                      Baca Selengkapnya →
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 7. Seksi Ulasan & Testimoni Klien */}
       <TestimonialsSection testimonials={testimonials} />
 
-      {/* 7. Formulir Pemesanan & Kontak Konsultasi */}
+      {/* 8. Formulir Pemesanan & Kontak Konsultasi */}
       <ContactSection
         company={company}
         services={services}
@@ -244,36 +326,10 @@ export default function Home({
         loadingOrder={loadingOrder}
       />
 
-      {/* 8. Footer */}
-      <footer className="bg-slate-950 text-slate-400 py-8 border-t border-slate-800 text-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-          <p>
-            © {new Date().getFullYear()} {company.nama}. All rights reserved.
-          </p>
-          <div className="flex items-center justify-center gap-6">
-            <a
-              href="/admin/login"
-              className="text-slate-400 hover:text-white transition"
-            >
-              Masuk Panel Admin
-            </a>
-            <a
-              href="#layanan"
-              className="text-slate-400 hover:text-white transition"
-            >
-              Layanan
-            </a>
-            <a
-              href="#kontak"
-              className="text-slate-400 hover:text-white transition"
-            >
-              Konsultasi
-            </a>
-          </div>
-        </div>
-      </footer>
+      {/* 9. Footer Terpadu (Lengkap dengan Link Legalitas AdSense) */}
+      <Footer />
 
-      {/* 9. Tombol Mengambang WhatsApp (Floating WhatsApp) */}
+      {/* 10. Tombol Mengambang WhatsApp (Floating WhatsApp) */}
       <a
         href={`https://wa.me/${company.whatsapp}?text=Halo%20Admin%20${encodeURIComponent(company.nama)},%20saya%20ingin%20konsultasi%20layanan`}
         target="_blank"
@@ -286,10 +342,10 @@ export default function Home({
         </svg>
       </a>
 
-      {/* 10. Tombol Menggulung ke Atas (Scroll to Top) */}
+      {/* 11. Tombol Menggulung ke Atas (Scroll to Top) */}
       <ScrollToTop />
 
-      {/* 11. Modal Interaktif Lacak Servis */}
+      {/* 12. Modal Interaktif Lacak Servis */}
       <TrackingModal
         isOpen={modalTracking}
         onClose={() => setModalTracking(false)}

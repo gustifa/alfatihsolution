@@ -2,61 +2,135 @@ import React from 'react';
 import { Link, usePage } from '@inertiajs/react';
 
 export default function Footer() {
-    const { pengaturanWeb } = usePage().props;
-    const dataPengaturan = pengaturanWeb || {};
+    const { profil, pengaturanWeb } = usePage().props;
 
-    const namaSekolah = dataPengaturan.nama_sekolah || 'SMK Negeri 1 Bukittinggi';
-    const alamat = dataPengaturan.alamat || 'Jl. Pendidikan, Bukittinggi';
-    const telepon = dataPengaturan.telepon || '(0752) XXXXX';
-    const email = dataPengaturan.email || 'info@smkn1bukittinggi.sch.id';
+    // Prioritaskan data profil Al-Fatih Solution dari PublicController
+    const namaPerusahaan = profil?.nama || pengaturanWeb?.nama_sekolah || 'Al-Fatih Solution';
+    const deskripsi = profil?.hero_subtitle || profil?.slogan || 'Software House & IT Solution — Solusi Pembuatan Web, Aplikasi, Modul Ajar & Servis IT Profesional.';
+    const alamat = profil?.alamat || pengaturanWeb?.alamat || 'Bukittinggi, Sumatera Barat, Indonesia';
+    const telepon = profil?.telepon || pengaturanWeb?.telepon || '0852-7481-7886';
+    const email = profil?.email || pengaturanWeb?.email || 'fauzangustifa@gmail.com';
+    const whatsapp = profil?.whatsapp_admin || '6285274817886';
 
-    // Siapkan data cadangan (fallback) jika database masih kosong
-    const tautanDefault = [
-        { nama_tautan: 'Kementerian Pendidikan', url: 'https://kemdikbud.go.id' },
-        { nama_tautan: 'Dinas Pendidikan', url: '#' },
-        { nama_tautan: 'Kiosk Presensi (Mesin)', url: '/kiosk' },
+    const navigasiUtama = [
+        { nama: 'Beranda', url: '/' },
+        { nama: 'Blog & Tutorial', url: '/berita' },
+        { nama: 'Layanan Kami', url: '/#services' },
+        { nama: 'Produk & Modul Ajar', url: '/#products' },
+        { nama: 'Cek Status Servis', url: '/#tracking' },
     ];
 
-    // Gunakan data dari database, atau fallback jika belum ada
-    const daftarTautan = pengaturanWeb?.tautan_penting || tautanDefault;
+    const halamanLegal = [
+        { nama: 'Kebijakan Privasi (Privacy Policy)', url: '/privacy-policy' },
+        { nama: 'Sanggahan (Disclaimer)', url: '/disclaimer' },
+        { nama: 'Syarat & Ketentuan (Terms)', url: '/terms' },
+        { nama: 'Sitemap XML', url: '/sitemap.xml', external: true },
+    ];
 
     return (
-        <footer className="bg-blue-900 text-blue-200 py-12 border-t-4 border-yellow-500 mt-10">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8">
+        <footer className="bg-slate-900 text-slate-300 pt-14 pb-8 border-t-4 border-blue-600 mt-16">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                {/* Kolom 1: Identitas Brand */}
                 <div>
-                    <h4 className="text-white text-lg font-bold mb-4">{namaSekolah}</h4>
-                    <p className="text-sm leading-relaxed">{dataPengaturan?.hero_deskripsi || 'Website Sistem Informasi Branding dan Manajemen Presensi Digital Sekolah terintegrasi IoT.'}</p>
+                    <h4 className="text-white text-xl font-bold mb-4 tracking-tight">
+                        {namaPerusahaan}
+                    </h4>
+                    <p className="text-sm text-slate-400 leading-relaxed mb-4">
+                        {deskripsi}
+                    </p>
+                    <a
+                        href={`https://wa.me/${whatsapp}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg transition-colors"
+                    >
+                        <span>💬 Konsultasi via WhatsApp</span>
+                    </a>
                 </div>
+
+                {/* Kolom 2: Navigasi & Konten */}
                 <div>
-                    <h4 className="text-white text-lg font-bold mb-4">Tautan Penting</h4>
-                    <ul className="space-y-2 text-sm">
-                        {daftarTautan.map((tautan, index) => (
-                    <li key={index}>
-                        {/* Jika URL eksternal (http), gunakan tag <a> biasa. Jika internal, gunakan <Link> Inertia */}
-                        {tautan.url.startsWith('http') ? (
-                            <a href={tautan.url} target="_blank" rel="noreferrer" className="text-gray-300 hover:text-yellow-400 transition-colors">
-                                {tautan.nama_tautan}
-                            </a>
-                        ) : (
-                            <Link href={tautan.url} className="text-gray-300 hover:text-yellow-400 transition-colors">
-                                {tautan.nama_tautan}
-                            </Link>
-                        )}
-                    </li>
-                ))}
+                    <h4 className="text-white text-base font-semibold uppercase tracking-wider mb-4">
+                        Navigasi
+                    </h4>
+                    <ul className="space-y-2.5 text-sm">
+                        {navigasiUtama.map((item, index) => (
+                            <li key={index}>
+                                <Link
+                                    href={item.url}
+                                    className="text-slate-400 hover:text-blue-400 transition-colors"
+                                >
+                                    {item.nama}
+                                </Link>
+                            </li>
+                        ))}
                     </ul>
                 </div>
+
+                {/* Kolom 3: Legalitas & Informasi AdSense */}
                 <div>
-                    <h4 className="text-white text-lg font-bold mb-4">Kontak</h4>
-                    <ul className="space-y-2 text-sm">
-                        <li>📍 {alamat}</li>
-                        <li>📞 {telepon}</li>
-                        <li>✉️ {email}</li>
+                    <h4 className="text-white text-base font-semibold uppercase tracking-wider mb-4">
+                        Informasi & Legal
+                    </h4>
+                    <ul className="space-y-2.5 text-sm">
+                        {halamanLegal.map((item, index) => (
+                            <li key={index}>
+                                {item.external ? (
+                                    <a
+                                        href={item.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="text-slate-400 hover:text-blue-400 transition-colors"
+                                    >
+                                        {item.nama}
+                                    </a>
+                                ) : (
+                                    <Link
+                                        href={item.url}
+                                        className="text-slate-400 hover:text-blue-400 transition-colors"
+                                    >
+                                        {item.nama}
+                                    </Link>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+
+                {/* Kolom 4: Kontak Resmi */}
+                <div>
+                    <h4 className="text-white text-base font-semibold uppercase tracking-wider mb-4">
+                        Hubungi Kami
+                    </h4>
+                    <ul className="space-y-3 text-sm text-slate-400">
+                        <li className="flex items-start gap-2.5">
+                            <span>📍</span>
+                            <span>{alamat}</span>
+                        </li>
+                        <li className="flex items-center gap-2.5">
+                            <span>📞</span>
+                            <span>{telepon}</span>
+                        </li>
+                        <li className="flex items-center gap-2.5">
+                            <span>✉️</span>
+                            <a href={`mailto:${email}`} className="hover:text-blue-400 transition-colors">
+                                {email}
+                            </a>
+                        </li>
                     </ul>
                 </div>
             </div>
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pt-8 border-t border-blue-800 text-sm text-center">
-                &copy; {new Date().getFullYear()} {namaSekolah}. All rights reserved.
+
+            {/* Copyright & Disclaimer Singkat */}
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pt-6 border-t border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-slate-500">
+                <p>&copy; {new Date().getFullYear()} {namaPerusahaan}. All rights reserved.</p>
+                <div className="flex gap-4">
+                    <Link href="/privacy-policy" className="hover:text-slate-300">Privacy Policy</Link>
+                    <span>•</span>
+                    <Link href="/disclaimer" className="hover:text-slate-300">Disclaimer</Link>
+                    <span>•</span>
+                    <Link href="/terms" className="hover:text-slate-300">Terms of Service</Link>
+                </div>
             </div>
         </footer>
     );

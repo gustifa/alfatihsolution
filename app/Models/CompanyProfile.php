@@ -14,6 +14,8 @@ class CompanyProfile extends Model
     protected $fillable = [
         'nama_perusahaan',
         'slogan',
+        'logo',
+        'favicon',
         'alamat',
         'telepon',
         'email',

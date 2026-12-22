@@ -1,82 +1,283 @@
-import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import React, { useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
+import Footer from '@/Components/Footer';
+import PostThumbnail from '@/Components/PostThumbnail';
 
-export default function Berita({ posts }) {
-    // Membaca data array, mendukung format paginasi Laravel (posts.data) atau array biasa
-    const dataBerita = posts?.data || posts || [];
+export default function Berita({ posts, categories = [], filters = {} }) {
+    const { profil } = usePage().props;
+    const namaPerusahaan = profil?.nama || 'Al-Fatih Solution';
+
+    // Mendukung format paginasi Laravel (posts.data) maupun array biasa
+    const dataBerita = posts?.data || (Array.isArray(posts) ? posts : []);
+    const paginationLinks = posts?.links || [];
+
+    const [searchQuery, setSearchQuery] = useState(filters?.q || '');
+
+    const handleSearch = (e) => {
+        e.preventDefault();
+        router.get(
+            '/berita',
+            {
+                q: searchQuery || undefined,
+                kategori: filters?.kategori || undefined,
+            },
+            { preserveState: true, replace: true }
+        );
+    };
+
+    const handleFilterKategori = (slug) => {
+        router.get(
+            '/berita',
+            {
+                kategori: slug || undefined,
+                q: searchQuery || undefined,
+            },
+            { preserveState: true, replace: true }
+        );
+    };
+
+    const getRingkasan = (post) => {
+        if (post.meta_description) return post.meta_description;
+        if (post.content) {
+            const plainText = post.content.replace(/<[^>]*>?/gm, '');
+            return plainText.length > 140 ? plainText.substring(0, 140) + '...' : plainText;
+        }
+        return `Baca panduan dan artikel lengkap seputar teknologi, pemrograman, dan edukasi di ${namaPerusahaan}.`;
+    };
 
     return (
-        <div className="min-h-screen bg-slate-50">
-            {/* Meta title untuk browser */}
-            <Head title="Semua Berita" />
-            
-            {/* Memanggil komponen Navbar dinamis */}
+        <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+            <Head title={`Blog, Tutorial & Artikel IT | ${namaPerusahaan}`} />
+
+            {/* Navbar Dinamis */}
             <Navbar />
 
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-                <div className="mb-10 md:mb-14 text-center">
-                    <h1 className="text-3xl md:text-4xl font-extrabold text-blue-900 mb-4">
-                        Berita & Informasi Terbaru
+            <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                {/* Header Halaman Blog */}
+                <div className="mb-10 text-center">
+                    <span className="inline-block px-3.5 py-1 text-xs font-bold tracking-wider text-blue-600 uppercase bg-blue-100 rounded-full mb-3">
+                        Pusat Edukasi & Wawasan IT
+                    </span>
+                    <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 mb-3">
+                        Blog, Tutorial & Artikel Terbaru
                     </h1>
-                    <p className="text-gray-600 max-w-2xl mx-auto text-sm md:text-base">
-                        Ikuti terus perkembangan, prestasi, dan pengumuman terbaru seputar kegiatan di lingkungan sekolah kami.
+                    <p className="text-slate-600 max-w-2xl mx-auto text-sm md:text-base">
+                        Temukan panduan pengembangan web & aplikasi, penyusunan modul ajar kurikulum, serta tips diagnosa dan perawatan perangkat IT dari tim {namaPerusahaan}.
                     </p>
                 </div>
 
-                {dataBerita.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {dataBerita.map((post) => (
-                            <div key={post.id} className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-shadow duration-300 flex flex-col border border-gray-100">
-                                {/* Thumbnail Berita */}
-                                <div className="relative h-56 overflow-hidden bg-gray-200">
-                                    <img 
-                                        src={post.featured_image ? `/storage/${post.featured_image}` : 'https://placehold.co/600x400/1e3a8a/ffffff?text=Berita+Sekolah'} 
-                                        alt={post.title} 
-                                        className="w-full h-full object-cover transform hover:scale-105 transition-transform duration-500"
-                                        onError={(e) => { e.target.src = 'https://placehold.co/600x400/1e3a8a/ffffff?text=Berita+Sekolah'; }}
-                                    />
-                                </div>
-                                
-                                {/* Konten Berita */}
-                                <div className="p-6 flex flex-col flex-grow">
-                                    <div className="text-xs text-yellow-600 font-bold mb-3 uppercase tracking-wider">
-                                        {new Date(post.created_at).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })}
-                                    </div>
-                                    <h2 className="text-xl font-bold text-gray-900 mb-3 line-clamp-2 leading-tight">
-                                        {post.title}
-                                    </h2>
-                                    <p className="text-gray-600 text-sm mb-5 line-clamp-3">
-                                        {post.excerpt || 'Baca selengkapnya mengenai berita atau informasi ini di halaman detail.'}
-                                    </p>
-                                    
-                                    {/* Tombol Baca Selengkapnya di bawah */}
-                                    <div className="mt-auto pt-4 border-t border-gray-100">
-                                        <Link 
-                                            href={`/berita/${post.slug || post.id}`} 
-                                            className="text-blue-800 font-bold hover:text-yellow-500 transition-colors inline-flex items-center text-sm"
-                                        >
-                                            Baca Selengkapnya
-                                            <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                                            </svg>
-                                        </Link>
-                                    </div>
-                                </div>
-                            </div>
+                {/* Bar Pencarian & Filter Kategori */}
+                <div className="mb-10 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+                    {/* Tab Kategori */}
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+                        <button
+                            type="button"
+                            onClick={() => handleFilterKategori('')}
+                            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                                !filters?.kategori
+                                    ? 'bg-blue-600 text-white shadow-sm'
+                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                        >
+                            Semua Topik
+                        </button>
+                        {categories.map((cat) => (
+                            <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => handleFilterKategori(cat.slug)}
+                                className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                                    filters?.kategori === cat.slug
+                                        ? 'bg-blue-600 text-white shadow-sm'
+                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }`}
+                            >
+                                {cat.name}
+                                {typeof cat.posts_count === 'number' ? ` (${cat.posts_count})` : ''}
+                            </button>
                         ))}
                     </div>
+
+                    {/* Form Pencarian */}
+                    <form onSubmit={handleSearch} className="flex items-center gap-2">
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Cari tutorial atau artikel..."
+                            className="w-full md:w-64 px-4 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <button
+                            type="submit"
+                            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition"
+                        >
+                            Cari
+                        </button>
+                    </form>
+                </div>
+
+                {/* Daftar Kartu Artikel */}
+                {dataBerita.length > 0 ? (
+                    <>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                            {dataBerita.map((post) => {
+                                const tanggalTerbit = post.published_at || post.created_at;
+
+                                return (
+                                    <article
+                                        key={post.id}
+                                        className="bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col border border-slate-200/80 group"
+                                    >
+                                        {/* Thumbnail Artikel dengan Fallback Gradient Estetik */}
+                                        <Link
+                                            href={`/berita/${post.slug || post.id}`}
+                                            className="relative h-52 overflow-hidden bg-slate-900 block"
+                                        >
+                                            <PostThumbnail
+                                                image={post.featured_image}
+                                                title={post.title}
+                                                category={post.category?.name}
+                                                companyName={namaPerusahaan}
+                                                className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
+                                            />
+                                            {post.category && post.featured_image && (
+                                                <span className="absolute top-3 left-3 px-3 py-1 bg-blue-600/95 backdrop-blur-sm text-white text-[11px] font-bold rounded-full shadow">
+                                                    {post.category.name}
+                                                </span>
+                                            )}
+                                        </Link>
+
+                                        {/* Isi Ringkasan Artikel */}
+                                        <div className="p-6 flex flex-col flex-grow">
+                                            <div className="flex items-center gap-2 text-xs text-slate-500 font-medium mb-3">
+                                                <time dateTime={tanggalTerbit}>
+                                                    {new Date(tanggalTerbit).toLocaleDateString('id-ID', {
+                                                        year: 'numeric',
+                                                        month: 'long',
+                                                        day: 'numeric',
+                                                    })}
+                                                </time>
+                                                {post.author?.name && (
+                                                    <>
+                                                        <span>•</span>
+                                                        <span>{post.author.name}</span>
+                                                    </>
+                                                )}
+                                            </div>
+
+                                            <h2 className="text-lg font-bold text-slate-900 mb-3 line-clamp-2 leading-snug group-hover:text-blue-600 transition-colors">
+                                                <Link href={`/berita/${post.slug || post.id}`}>
+                                                    {post.title}
+                                                </Link>
+                                            </h2>
+
+                                            <p className="text-slate-600 text-sm mb-5 line-clamp-3 leading-relaxed">
+                                                {getRingkasan(post)}
+                                            </p>
+
+                                            {/* Tombol Baca Selengkapnya */}
+                                            <div className="mt-auto pt-4 border-t border-slate-100">
+                                                <Link
+                                                    href={`/berita/${post.slug || post.id}`}
+                                                    className="text-blue-600 font-bold hover:text-blue-800 transition-colors inline-flex items-center text-sm"
+                                                >
+                                                    Baca Selengkapnya
+                                                    <svg
+                                                        className="w-4 h-4 ml-1.5 transition-transform group-hover:translate-x-1"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        viewBox="0 0 24 24"
+                                                    >
+                                                        <path
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                            strokeWidth={2}
+                                                            d="M14 5l7 7m0 0l-7 7m7-7H3"
+                                                        />
+                                                    </svg>
+                                                </Link>
+                                            </div>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+
+                        {/* Navigasi Halaman (Pagination) */}
+                        {paginationLinks.length > 3 && (
+                            <nav
+                                aria-label="Pagination"
+                                className="mt-12 flex flex-wrap justify-center items-center gap-2"
+                            >
+                                {paginationLinks.map((link, index) =>
+                                    link.url ? (
+                                        <Link
+                                            key={index}
+                                            href={link.url}
+                                            preserveScroll
+                                            className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+                                                link.active
+                                                    ? 'bg-blue-600 text-white shadow'
+                                                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                                            }`}
+                                            dangerouslySetInnerHTML={{ __html: link.label }}
+                                        />
+                                    ) : (
+                                        <span
+                                            key={index}
+                                            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 bg-slate-100 cursor-not-allowed"
+                                            dangerouslySetInnerHTML={{ __html: link.label }}
+                                        />
+                                    )
+                                )}
+                            </nav>
+                        )}
+                    </>
                 ) : (
-                    // Tampilan jika belum ada berita di database
-                    <div className="text-center py-20 bg-white rounded-2xl shadow-sm border border-gray-100">
-                        <svg className="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10l1 1h4a2 2 0 012 2v12a2 2 0 01-2 2z" />
+                    /* Empty State Jika Belum Ada Artikel atau Pencarian Kosong */
+                    <div className="text-center py-20 bg-white rounded-2xl shadow-sm border border-slate-200/80">
+                        <svg
+                            className="w-16 h-16 mx-auto text-slate-300 mb-4"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="1.5"
+                                d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10l1 1h4a2 2 0 012 2v12a2 2 0 01-2 2z"
+                            />
                         </svg>
-                        <h3 className="text-lg font-bold text-gray-900">Belum ada berita</h3>
-                        <p className="text-gray-500 mt-1">Berita terbaru akan segera ditambahkan oleh administrator.</p>
+                        <h3 className="text-lg font-bold text-slate-900">
+                            {filters?.q || filters?.kategori
+                                ? 'Artikel tidak ditemukan'
+                                : 'Belum ada artikel yang diterbitkan'}
+                        </h3>
+                        <p className="text-slate-500 text-sm mt-1">
+                            {filters?.q || filters?.kategori
+                                ? 'Coba gunakan kata kunci lain atau tampilkan semua topik.'
+                                : 'Pastikan artikel di panel admin Filament berstatus "Published".'}
+                        </p>
+                        {(filters?.q || filters?.kategori) && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSearchQuery('');
+                                    handleFilterKategori('');
+                                }}
+                                className="mt-4 px-5 py-2 bg-blue-600 text-white text-xs font-bold rounded-xl hover:bg-blue-700 transition"
+                            >
+                                Reset Filter
+                            </button>
+                        )}
                     </div>
                 )}
             </main>
+
+            {/* Footer Terpadu (Lengkap dengan Link Legal AdSense) */}
+            <Footer />
         </div>
     );
 }

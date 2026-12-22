@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "@inertiajs/react";
 
 export default function Header({
   company,
@@ -10,11 +11,19 @@ export default function Header({
   return (
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-        {/* Logo & Identitas */}
-        <a href="#" className="flex items-center gap-3 group">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-extrabold text-xl shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
-            {company?.nama ? company.nama.charAt(0).toUpperCase() : "A"}
-          </div>
+        {/* Logo & Identitas Dinamis */}
+        <Link href="/" className="flex items-center gap-3 group">
+          {company?.logo ? (
+            <img
+              src={company.logo}
+              alt={`Logo ${company?.nama || "Al-Fatih Solution"}`}
+              className="w-11 h-11 rounded-2xl object-contain bg-white p-1 border border-slate-200/80 shadow-sm group-hover:scale-105 transition-transform"
+            />
+          ) : (
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-extrabold text-xl shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
+              {company?.nama ? company.nama.charAt(0).toUpperCase() : "A"}
+            </div>
+          )}
           <div>
             <span className="text-xl font-extrabold text-slate-900 tracking-tight block leading-none">
               {company?.nama || "Al-Fatih Solution"}
@@ -23,7 +32,7 @@ export default function Header({
               {company?.slogan || "Software House & IT Solution"}
             </span>
           </div>
-        </a>
+        </Link>
 
         {/* Navigasi Desktop */}
         <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-600">
@@ -36,11 +45,9 @@ export default function Header({
           <a href="#modul" className="hover:text-blue-600 transition">
             Modul Ajar
           </a>
-          {postsCount > 0 && (
-            <a href="#informasi" className="hover:text-blue-600 transition">
-              Informasi
-            </a>
-          )}
+          <Link href="/berita" className="hover:text-blue-600 transition">
+            Blog & Tutorial
+          </Link>
           <a href="#testimoni" className="hover:text-blue-600 transition">
             Testimoni
           </a>
@@ -119,15 +126,13 @@ export default function Header({
           >
             Katalog Modul Ajar
           </a>
-          {postsCount > 0 && (
-            <a
-              onClick={() => setMobileMenu(false)}
-              href="#informasi"
-              className="block py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 transition"
-            >
-              Pusat Informasi
-            </a>
-          )}
+          <Link
+            onClick={() => setMobileMenu(false)}
+            href="/berita"
+            className="block py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 transition"
+          >
+            Blog & Tutorial
+          </Link>
           <a
             onClick={() => setMobileMenu(false)}
             href="#testimoni"

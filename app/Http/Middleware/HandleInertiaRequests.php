@@ -2,9 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\CompanyProfile;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
-use App\Models\ProfilSekolah; // <--- Tambahkan baris ini di sini
 
 class HandleInertiaRequests extends Middleware
 {
@@ -36,13 +36,41 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $company = CompanyProfile::first();
+
+        $profilData = $company ? [
+            'nama' => $company->nama_perusahaan,
+            'slogan' => $company->slogan,
+            'logo' => $company->logo ? asset('storage/' . $company->logo) : null,
+            'favicon' => $company->favicon ? asset('storage/' . $company->favicon) : null,
+            'alamat' => $company->alamat,
+            'telepon' => $company->telepon,
+            'email' => $company->email,
+            'hero_tagline' => $company->hero_tagline,
+            'hero_title' => $company->hero_title,
+            'hero_subtitle' => $company->hero_subtitle,
+            'whatsapp_admin' => $company->whatsapp_admin ?: ($company->telepon ? preg_replace('/[^0-9]/', '', $company->telepon) : '6285274817886'),
+        ] : [
+            'nama' => 'Al-Fatih Solution',
+            'slogan' => 'Software House & IT Solution',
+            'logo' => null,
+            'favicon' => null,
+            'alamat' => 'Bukittinggi, Sumatera Barat, Indonesia',
+            'telepon' => '0852-7481-7886',
+            'email' => 'fauzangustifa@gmail.com',
+            'hero_tagline' => 'Solusi Pembuatan Web, Aplikasi, Modul Ajar & Servis IT',
+            'hero_title' => 'Tingkatkan Produktivitas Digital & Kebutuhan Teknologi Anda',
+            'hero_subtitle' => '',
+            'whatsapp_admin' => '6285274817886',
+        ];
+
         return [
             ...parent::share($request),
             'auth' => [
                 'user' => $request->user(),
             ],
-            // Menambahkan variabel global untuk diakses dari React
-            'pengaturanWeb' => ProfilSekolah::first(),
+            // Variabel global profil Al-Fatih Solution untuk semua komponen React
+            'profil' => $profilData,
         ];
     }
 }

@@ -5,111 +5,92 @@ import { motion } from "framer-motion";
 export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Tarik data global langsung dari komponen
-  // const { pengaturanWeb } = usePage().props;
-  // const dataPengaturan = pengaturanWeb || {};
-  const { pengaturanWeb, auth } = usePage().props;
-  const dataPengaturan = pengaturanWeb || {};
+  // Mengambil data global profil Al-Fatih Solution & auth dari HandleInertiaRequests.php
+  const { profil, auth } = usePage().props;
 
-  const namaSekolah = dataPengaturan.nama_sekolah || "SMK Negeri 1 Bukittinggi";
-  const slogan = dataPengaturan.slogan || "Disiplin, Terampil, Berkarakter";
+  const namaPerusahaan = profil?.nama || "Al-Fatih Solution";
+  const slogan = profil?.slogan || "Software House & IT Solution";
+  const logoUrl = profil?.logo || null;
+
+  // Membuat inisial otomatis (misal: "AFS") jika logo belum diupload di Filament
+  const inisialBrand = namaPerusahaan
+    .split(" ")
+    .map((kata) => kata[0])
+    .join("")
+    .substring(0, 3)
+    .toUpperCase();
+
+  const navMenus = [
+    { label: "Beranda", href: "/" },
+    { label: "Layanan", href: "/#layanan" },
+    { label: "Portofolio", href: "/#portofolio" },
+    { label: "Produk & Modul", href: "/#produk" },
+    { label: "Blog & Tutorial", href: "/berita" },
+  ];
 
   return (
-    <nav className="bg-blue-800 text-white shadow-lg sticky top-0 z-50">
+    <nav className="bg-slate-900 text-white shadow-lg sticky top-0 z-50 border-b border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-20 items-center">
-          {/* KIRI: Logo dan Nama Sekolah */}
-          <Link className="flex items-center space-x-3 md:space-x-4">
-            {/* Render Logo Dinamis */}
-            {dataPengaturan?.logo ? (
+          {/* KIRI: Logo dan Nama Perusahaan Dinamis */}
+          <Link href="/" className="flex items-center space-x-3 md:space-x-4 group">
+            {logoUrl ? (
               <img
-                src={`/storage/${dataPengaturan.logo}`}
-                alt="Logo Sekolah"
-                className="w-12 h-12 md:w-14 md:h-14 object-contain bg-white rounded-full p-1 shadow-sm"
+                src={logoUrl}
+                alt={`Logo ${namaPerusahaan}`}
+                className="w-11 h-11 md:w-12 md:h-12 object-contain bg-white rounded-xl p-1 shadow-sm group-hover:scale-105 transition"
               />
             ) : (
-              <div className="w-12 h-12 md:w-14 md:h-14 bg-white rounded-full flex items-center justify-center text-blue-900 font-bold text-sm shadow-sm">
-                SMK
+              <div className="w-11 h-11 md:w-12 md:h-12 bg-blue-600 rounded-xl flex items-center justify-center text-white font-extrabold text-sm shadow-sm group-hover:bg-blue-500 transition">
+                {inisialBrand}
               </div>
             )}
             <div>
-              <h1 className="text-sm md:text-xl font-bold tracking-wide uppercase line-clamp-1">
-                {namaSekolah}
-              </h1>
-              <p className="text-[10px] md:text-xs text-blue-200 line-clamp-1">
+              <span className="block text-sm md:text-lg font-extrabold tracking-wide uppercase line-clamp-1">
+                {namaPerusahaan}
+              </span>
+              <p className="text-[11px] md:text-xs text-slate-300 line-clamp-1">
                 {slogan}
               </p>
             </div>
           </Link>
 
-          {/* Menu Desktop */}
-          <div className="hidden md:flex space-x-8 text-sm font-medium items-center">
-            <Link href="/" className="hover:text-yellow-400 transition">
-              Beranda
-            </Link>
+          {/* KANAN: Menu Desktop */}
+          <div className="hidden md:flex space-x-7 text-sm font-medium items-center">
+            {navMenus.map((item, idx) => (
+              <Link
+                key={idx}
+                href={item.href}
+                className="text-slate-200 hover:text-blue-400 transition"
+              >
+                {item.label}
+              </Link>
+            ))}
 
-            <div className="relative group py-6">
-              <button className="hover:text-yellow-400 transition flex items-center gap-1 focus:outline-none">
-                Profil Sekolah
-                <svg
-                  className="w-4 h-4 transition-transform group-hover:rotate-180"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
-              </button>
-              <div className="absolute top-16 left-0 w-56 bg-white rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 border border-gray-100 overflow-hidden">
-                {/* Gunakan URL absolut agar berfungsi dari halaman mana saja */}
-                <a
-                  href="/profil#sejarah"
-                  className="block px-5 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 font-semibold border-b border-gray-50"
-                >
-                  Sejarah Singkat
-                </a>
-                <a
-                  href="/profil#visi-misi"
-                  className="block px-5 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 font-semibold border-b border-gray-50"
-                >
-                  Visi dan Misi
-                </a>
-                <a
-                  href="/profil#struktur"
-                  className="block px-5 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 font-semibold"
-                >
-                  Struktur Organisasi
-                </a>
-              </div>
-            </div>
-
-            <a href="/#jurusan" className="hover:text-yellow-400 transition">
-              Program
-            </a>
-            <Link
-              href="/kehadiran"
-              className="hover:text-yellow-400 transition"
-            >
-              Info Kehadiran
-            </Link>
-            <a
-              href="/admin"
-              className="bg-yellow-500 text-blue-900 px-5 py-2 rounded-full font-bold hover:bg-yellow-400 transition shadow-md truncate max-w-[150px]"
-            >
-              {auth?.user ? auth.user.name : "Login Portal"}
-            </a>
+            {auth?.user ? (
+              <a
+                href="/admin"
+                className="bg-blue-600 text-white px-5 py-2.5 rounded-full font-bold hover:bg-blue-500 transition shadow-md truncate max-w-[170px]"
+              >
+                Dashboard ({auth.user.name})
+              </a>
+            ) : (
+              <Link
+                href="/#kontak"
+                className="bg-blue-600 text-white px-5 py-2.5 rounded-full font-bold hover:bg-blue-500 transition shadow-md"
+              >
+                Konsultasi
+              </Link>
+            )}
           </div>
 
           {/* Tombol Mobile */}
           <div className="md:hidden flex items-center">
             <button
+              type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="text-white hover:text-yellow-400 focus:outline-none p-2"
+              className="text-slate-200 hover:text-white focus:outline-none p-2"
+              aria-label="Toggle Menu"
             >
               <svg
                 className="w-7 h-7"
@@ -117,12 +98,21 @@ export default function Navbar() {
                 stroke="currentColor"
                 viewBox="0 0 24 24"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
-                />
+                {isMobileMenuOpen ? (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                ) : (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
+                )}
               </svg>
             </button>
           </div>
@@ -134,59 +124,35 @@ export default function Navbar() {
         <motion.div
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
-          className="md:hidden bg-blue-900 px-4 pt-2 pb-6 space-y-3 shadow-inner border-t border-blue-800"
+          className="md:hidden bg-slate-800 px-4 pt-2 pb-6 space-y-2 shadow-inner border-t border-slate-700"
         >
-          <Link
-            href="/"
-            className="block px-3 py-2 rounded-md text-base font-medium hover:bg-blue-800 hover:text-yellow-400 transition"
-          >
-            Beranda
-          </Link>
-          <div className="pl-3 border-l-2 border-blue-700 space-y-1 my-2">
-            <p className="text-xs text-blue-300 uppercase tracking-wider mb-2 font-bold ml-3 mt-2">
-              Profil Sekolah
-            </p>
-            <a
-              href="/profil#sejarah"
+          {navMenus.map((item, idx) => (
+            <Link
+              key={idx}
+              href={item.href}
               onClick={() => setIsMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-blue-800 hover:text-yellow-400 transition"
+              className="block px-3 py-2.5 rounded-lg text-base font-medium text-slate-200 hover:bg-slate-700 hover:text-blue-400 transition"
             >
-              › Sejarah Singkat
-            </a>
+              {item.label}
+            </Link>
+          ))}
+
+          {auth?.user ? (
             <a
-              href="/profil#visi-misi"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-blue-800 hover:text-yellow-400 transition"
+              href="/admin"
+              className="block mt-4 text-center bg-blue-600 text-white px-5 py-3 rounded-full font-bold hover:bg-blue-500 transition shadow-lg"
             >
-              › Visi dan Misi
+              Dashboard ({auth.user.name})
             </a>
-            <a
-              href="/profil#struktur"
+          ) : (
+            <Link
+              href="/#kontak"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-blue-800 hover:text-yellow-400 transition"
+              className="block mt-4 text-center bg-blue-600 text-white px-5 py-3 rounded-full font-bold hover:bg-blue-500 transition shadow-lg"
             >
-              › Struktur Organisasi
-            </a>
-          </div>
-          <a
-            href="/#jurusan"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-md text-base font-medium hover:bg-blue-800 hover:text-yellow-400 transition"
-          >
-            Program Unggulan
-          </a>
-          <Link
-            href="/kehadiran"
-            className="block px-3 py-2 rounded-md text-base font-medium hover:bg-blue-800 hover:text-yellow-400 transition"
-          >
-            Info Kehadiran
-          </Link>
-          <a
-            href="/admin"
-            className="block mt-4 text-center bg-yellow-500 text-blue-900 px-5 py-3 rounded-full font-bold hover:bg-yellow-400 transition shadow-lg"
-          >
-            Login Portal
-          </a>
+              Konsultasi Sekarang
+            </Link>
+          )}
         </motion.div>
       )}
     </nav>
