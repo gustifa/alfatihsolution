@@ -8,6 +8,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class AiArticleGeneratorService
 {
@@ -84,7 +86,7 @@ class AiArticleGeneratorService
     }
 
     /**
-     * Mendeteksi otomatis provider & host yang cocok hanya dari string API Key (atau URL host).
+     * Mendeteksi otomatis provider & host yang cocok hanya dari string API Key.
      */
     public function detectHostFromApiKey(string $apiKey): ?string
     {
@@ -118,7 +120,6 @@ class AiArticleGeneratorService
                 $provider = strtolower(trim((string)$row->provider));
                 $apiKey = trim((string)$row->api_key);
 
-                // Jika provider di DB kosong/tidak cocok, deteksi otomatis dari format API Key
                 if (! isset($catalog[$provider]) &&$apiKey !== '') {
                     $provider =$this->detectHostFromApiKey($apiKey) ?? $provider;
                 }
@@ -142,7 +143,7 @@ class AiArticleGeneratorService
             }
         }
 
-        // SUMBER 2: File .env / Environment Variables (tidak bergantung pada database)
+        // SUMBER 2: File .env / Environment Variables
         $envMap = [
             'gemini' => env('GEMINI_API_KEY'),
             'groq' => env('GROQ_API_KEY'),
@@ -158,7 +159,6 @@ class AiArticleGeneratorService
                 continue;
             }
 
-            // Hindari duplikasi jika API Key yang sama sudah ada di database
             if ($candidates->contains(fn ($c) => $c['api_key'] ===$apiKey && $c['provider'] ===$provider)) {
                 continue;
             }
@@ -179,12 +179,11 @@ class AiArticleGeneratorService
             ]);
         }
 
-        // SUMBER 3: Custom OpenAI-Compatible Host dari .env (contoh: Ollama lokal, vLLM, Groq proxy, dll)
-        // Format .env: AI_CUSTOM_HOSTS="https://api.example.com/v1|sk-xxx|llama3,http://localhost:11434/v1||qwen2.5"
+        // SUMBER 3: Custom OpenAI-Compatible Host dari .env (pemisah pakai tanda ';' atau '|')
         $customHostsRaw = trim((string) env('AI_CUSTOM_HOSTS', ''));
         if ($customHostsRaw !== '') {
             foreach (explode(',', $customHostsRaw) as $idx =>$entry) {
-                $parts = array_map('trim', explode('\vert{}',$entry));
+                $parts = array_map('trim', preg_split('/[\vert{};]/',$entry));
                 $baseUrl = rtrim($parts[0] ?? '', '/');
                 if ($baseUrl === '' || ! str_starts_with($baseUrl, 'http')) {
                     continue;
@@ -208,7 +207,7 @@ class AiArticleGeneratorService
             }
         }
 
-        // SUMBER 4: Public Keyless Fallback Host (aktif otomatis jika tidak memilih host spesifik)
+        // SUMBER 4: Public Keyless Fallback Host
         if (! $preferredSettingId && isset($catalog['pollinations'])) {$meta = $catalog['pollinations'];$candidates->push([
                 'uid' => 'public_pollinations',
                 'db_id' => null,
@@ -225,7 +224,6 @@ class AiArticleGeneratorService
             ]);
         }
 
-        // Urutkan host berdasarkan prioritas, status cooldown (host yang baru error ditaruh paling belakang), dan variasi acak
         return $candidates
             ->map(function (array $item) {$isCoolingDown = Cache::has('ai_host_cooldown_' . md5($item['uid']));$item['effective_priority'] = $item['priority'] + ($isCoolingDown ? 500 : 0);
 
@@ -401,10 +399,10 @@ class AiArticleGeneratorService
             'Balas singkat hanya dengan: Koneksi API AI Al-Fatih Solution aktif!'
         );
 
-        return trim($result['text']) . " (Host: {$result['used_host']} \vert{} Model: {$result['used_model']})";
+        return trim($result['text']) . " (Host: {$result['used_host']} - Model: {$result['used_model']})";
     }
 
-    public function generateDraft(string $topic, string $keywords = '', ?int $aiSettingId = null): array
+    public function generateDraft(string $topic, string$keywords = '', ?int $aiSettingId = null, bool$withImages = true): array
     {
         $hostsPool = $this->discoverAllAvailableHosts($aiSettingId);
 
@@ -428,6 +426,7 @@ Aturan Penulisan:
 {
   "title": "Judul Artikel Menarik & SEO Friendly (maksimal 65 karakter)",
   "meta_description": "Ringkasan meta description menarik maksimal 155 karakter",
+  "image_prompt": "Deskripsi visual profesional dalam bahasa Inggris tanpa teks di dalam gambar untuk thumbnail artikel 16:9 (contoh: modern clean workspace with laptop code editor and diagnostic tools, soft natural lighting, photorealistic)",
   "content": "<p>Isi artikel lengkap dalam format HTML...</p>"
 }
 PROMPT;
@@ -440,14 +439,71 @@ PROMPT;
             throw new Exception('Format respons AI tidak valid. Silakan coba klik Generate sekali lagi.');
         }
 
+        $title = trim($parsed['title']);
+        $imagePrompt = trim($parsed['image_prompt'] ?? $topic);
+        $contentHtml = trim($parsed['content']);
+        $thumbnailPath = null;
+
+        if ($withImages) {
+            $thumbnailPath = $this->generateAndSaveImage($imagePrompt, 'posts/thumbnails', 1200, 675);
+
+            $inlineImagePath = $this->generateAndSaveImage($imagePrompt . ', detailed close up illustration', 'posts/content-images', 1024, 576);
+            if ($inlineImagePath) {
+                $contentHtml = $this->injectImageAfterFirstHeading($contentHtml, $inlineImagePath, $title);
+            }
+        }
+
         return [
-            'title' => trim($parsed['title']),
+            'title' => $title,
             'meta_description' => mb_substr(trim($parsed['meta_description'] ?? ''), 0, 160),
-            'content' => trim($parsed['content']),
+            'content' => $contentHtml,
+            'featured_image' => $thumbnailPath,
             'used_provider' => $response['used_provider'],
             'used_host' => $response['used_host'],
             'used_model' => $response['used_model'],
         ];
+    }
+
+    /**
+     * Menghasilkan gambar ilustrasi sesuai topik dan menyimpannya ke disk 'public'.
+     */
+    public function generateAndSaveImage(string $prompt, string $directory = 'posts/thumbnails', int $width = 1200, int $height = 675): ?string
+    {
+        $cleanPrompt = urlencode(trim($prompt) . ', clean modern tech editorial photography, no text, high resolution');
+        $seed = random_int(1000, 999999);
+        $url = 'https://' . "image.pollinations.ai/prompt/{$cleanPrompt}?width={$width}&height={$height}&seed={$seed}&nologo=true";
+
+        try {
+            $response = Http::withoutVerifying()->timeout(35)->get($url);
+
+            if ($response->successful() && str_starts_with((string) $response->header('Content-Type'), 'image/')) {
+                $filename = $directory . '/' . Str::uuid() . '.jpg';
+                Storage::disk('public')->put($filename, $response->body());
+
+                return $filename;
+            }
+        } catch (Exception) {
+            // Biarkan pembuatan artikel tetap sukses walaupun server gambar sedang lambat
+        }
+
+        return null;
+    }
+
+    /**
+     * Menyisipkan gambar ilustrasi secara rapi setelah subjudul <h2> pertama di dalam artikel.
+     */
+    protected function injectImageAfterFirstHeading(string $html, string $storagePath, string $altText): string
+    {
+        $imageUrl = Storage::disk('public')->url($storagePath);
+        $safeAlt = e($altText);
+        $figureHtml = "\n<figure><img src=\"{$imageUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\"><figcaption>{$safeAlt}</figcaption></figure>\n";
+
+        $pos = strpos($html, '</h2>');
+        if ($pos !== false) {
+            return substr_replace($html, '</h2>' . $figureHtml, $pos, 5);
+        }
+
+        return $html . $figureHtml;
     }
 
     /**
@@ -472,7 +528,6 @@ PROMPT;
                         : $this->sendOpenAiCompatibleRequest($hostEntry['chat_url'], $hostEntry['api_key'], $model, $prompt);
 
                     if (trim($text) !== '') {
-                        // Hapus status cooldown jika host ini kembali sehat
                         Cache::forget('ai_host_cooldown_' . md5($hostEntry['uid']));
 
                         return [
@@ -484,7 +539,7 @@ PROMPT;
                     }
                 } catch (Exception $e) {
                     $msg = $e->getMessage();
-                    $errors[] = "[{$hostEntry['host']} ({$hostEntry['source']}) | {$model}]: {$msg}";
+                    $errors[] = "[{$hostEntry['host']} ({$hostEntry['source']}) - {$model}]: {$msg}";
 
                     $lowerMsg = strtolower($msg);
                     $isAuthOrQuotaDead = str_contains($lowerMsg, 'api key not valid')
@@ -493,18 +548,16 @@ PROMPT;
                         || str_contains($lowerMsg, 'permission denied');
 
                     if ($isAuthOrQuotaDead) {
-                        // Tandai host ini dalam masa cooldown 5 menit agar permintaan berikutnya langsung melewati host ini
                         Cache::put('ai_host_cooldown_' . md5($hostEntry['uid']), true, now()->addMinutes(5));
                         break;
                     }
                 }
             }
 
-            // Jika seluruh model di host ini gagal (misal server 503 high demand), beri cooldown 2 menit
             Cache::put('ai_host_cooldown_' . md5($hostEntry['uid']), true, now()->addMinutes(2));
         }
 
-        $summary = implode(' | ', array_slice($errors, 0, 3));
+        $summary = implode(' ; ', array_slice($errors, 0, 3));
         throw new Exception("Semua host dan model AI sedang sibuk. Detail: {$summary}");
     }
 

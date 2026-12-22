@@ -18,6 +18,7 @@ use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Form;
 use Filament\Forms\Set;
 use Filament\Notifications\Notification;
@@ -65,36 +66,36 @@ class PostResource extends Resource
                 Hidden::make('author_id')
                     ->default(fn () => auth()->id()),
 
-                // Tombol Generator Draf Artikel AI (Smart Load Balancer & Multi-Provider)
+                // Tombol Generator Draf Artikel & Gambar AI (Smart Load Balancer & Dynamic Host)
                 Actions::make([
                     Action::make('generate_ai_draft')
                         ->label('✨ Buat Draf Artikel AI')
                         ->icon('heroicon-o-sparkles')
                         ->color('primary')
                         ->modalHeading('Generator Draf Artikel SEO & AdSense')
-                        ->modalDescription('Pilih mode Otomatis (Smart Load Balance) atau pilih API AI tertentu. Hasil akan masuk sebagai Draft agar dapat Anda sunting dan tambahkan pengalaman lapangan sebelum dipublikasikan.')
+                        ->modalDescription('Pilih mode Otomatis (Smart Load Balance) atau pilih API AI tertentu. Hasil artikel & gambar akan masuk sebagai Draft agar dapat Anda sunting sebelum dipublikasikan.')
                         ->modalSubmitActionLabel('Generate Draf Sekarang')
                         ->form([
                             Select::make('ai_setting_id')
                                 ->label('Mode / Mesin API AI')
                                 ->options(function () {
-                                    if (! Schema::hasTable('ai_settings')) {
-                                        return [];
+                                    $items = [];
+
+                                    if (Schema::hasTable('ai_settings')) {
+                                        $items = AiSetting::where('is_active', true)
+                                            ->orderByDesc('is_default')
+                                            ->get()
+                                            ->mapWithKeys(fn ($item) => [
+                                                (string) $item->id => "{$item->name} (" . strtoupper($item->provider) . " - {$item->model})",
+                                            ])
+                                            ->toArray();
                                     }
 
-                                    $items = AiSetting::where('is_active', true)
-                                        ->orderByDesc('is_default')
-                                        ->get()
-                                        ->mapWithKeys(fn ($item) => [
-                                            (string) $item->id => "{$item->name} (" . strtoupper($item->provider) . " - {$item->model})",
-                                        ])
-                                        ->toArray();
-
-                                    return ['auto' => '⚡ Otomatis (Smart Load Balance Semua API & Model Aktif)'] + $items;
+                                    return ['auto' => '⚡ Otomatis (Smart Load Balance Semua Host & Model Aktif)'] + $items;
                                 })
                                 ->default('auto')
                                 ->required()
-                                ->helperText('Mode Otomatis akan mencarikan model & API yang paling lengang jika salah satu server AI sedang padat.'),
+                                ->helperText('Mode Otomatis memindai semua host aktif (Database, .env, & cadangan publik) lalu memilih model terbaik yang tersedia.'),
 
                             TextInput::make('topic')
                                 ->label('Topik atau Judul Ide Artikel')
@@ -104,6 +105,11 @@ class PostResource extends Resource
                             TextInput::make('keywords')
                                 ->label('Kata Kunci Target SEO (Opsional)')
                                 ->placeholder('Contoh: cara mengatasi laptop lemot, servis laptop bukittinggi'),
+
+                            Toggle::make('with_images')
+                                ->label('Sertakan Gambar Thumbnail & Ilustrasi Otomatis')
+                                ->default(true)
+                                ->helperText('Otomatis membuat gambar thumbnail 16:9 (1200x675px) dan menyisipkan ilustrasi di dalam isi artikel.'),
                         ])
                         ->action(function (array $data, Set $set) {
                             try {
@@ -111,10 +117,13 @@ class PostResource extends Resource
                                     ? null
                                     : (int) $data['ai_setting_id'];
 
+                                $withImages = (bool) ($data['with_images'] ?? true);
+
                                 $result = app(AiArticleGeneratorService::class)->generateDraft(
                                     $data['topic'],
                                     $data['keywords'] ?? '',
-                                    $settingId
+                                    $settingId,
+                                    $withImages
                                 );
 
                                 $set('title', $result['title']);
@@ -125,9 +134,17 @@ class PostResource extends Resource
                                 $set('meta_keywords', $data['keywords'] ?? '');
                                 $set('status', 'draft');
 
+                                if ($withImages && ! empty($result['featured_image'])) {
+                                    $set('featured_image', [$result['featured_image']]);
+                                }
+
+                                $imageInfo = ($withImages && ! empty($result['featured_image']))
+                                    ? ' beserta gambar thumbnail & ilustrasi'
+                                    : '';
+
                                 Notification::make()
                                     ->title('Draf Artikel Berhasil Dibuat!')
-                                    ->body("Dihasilkan oleh {$result['used_provider']} menggunakan model {$result['used_model']}.")
+                                    ->body("Dihasilkan{$imageInfo} oleh {$result['used_provider']} ({$result['used_host']}) menggunakan model {$result['used_model']}.")
                                     ->success()
                                     ->send();
                             } catch (Exception $e) {
