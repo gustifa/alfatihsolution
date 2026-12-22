@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Head, Link } from "@inertiajs/react";
+import { motion } from "framer-motion";
 import Swal from "sweetalert2";
 
 // Import Slices Komponen dari folder HomeSections & Components
@@ -14,6 +15,15 @@ import TrackingModal from "./HomeSections/TrackingModal";
 import ScrollToTop from "./HomeSections/ScrollToTop";
 import Footer from "@/Components/Footer";
 import PostThumbnail from "@/Components/PostThumbnail";
+
+const sectionReveal = {
+  hidden: { opacity: 0, y: 28 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.55, ease: "easeOut" },
+  },
+};
 
 export default function Home({
   profil = null,
@@ -221,48 +231,84 @@ export default function Home({
       />
 
       {/* 3. Seksi Layanan Jasa */}
-      <ServicesSection
-        services={services}
-        onSelectService={(serviceId) =>
-          setFormOrder((prev) => ({ ...prev, service_id: serviceId }))
-        }
-      />
+      <motion.div
+        variants={sectionReveal}
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+      >
+        <ServicesSection
+          services={services}
+          onSelectService={(serviceId) =>
+            setFormOrder((prev) => ({ ...prev, service_id: serviceId }))
+          }
+        />
+      </motion.div>
 
       {/* 4. Seksi Portofolio Proyek */}
-      <PortfoliosSection portfolios={portfolios} />
+      <motion.div
+        variants={sectionReveal}
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+      >
+        <PortfoliosSection portfolios={portfolios} />
+      </motion.div>
 
       {/* 5. Seksi Katalog Modul Ajar & Produk IT */}
-      <ProductsSection products={products} company={company} />
+      <motion.div
+        variants={sectionReveal}
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+      >
+        <ProductsSection products={products} company={company} />
+      </motion.div>
 
       {/* 6. Seksi Artikel & Tutorial Terbaru (Internal Linking SEO & AdSense) */}
       {posts.length > 0 && (
         <section id="blog" className="py-20 bg-white border-t border-slate-100">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+            <motion.div
+              variants={sectionReveal}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
+              className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4"
+            >
               <div>
-                <span className="inline-block px-3 py-1 text-xs font-semibold tracking-wider text-blue-600 uppercase bg-blue-50 rounded-full mb-3">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 text-xs font-semibold tracking-wider text-blue-600 uppercase bg-blue-50 border border-blue-100 rounded-full mb-3">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
                   Wawasan & Tutorial IT
                 </span>
                 <h2 className="text-3xl font-bold text-slate-900">
                   Artikel & Panduan Terbaru
                 </h2>
+                <div className="h-1 w-20 my-3 rounded-full bg-gradient-to-r from-blue-600 to-cyan-400" />
                 <p className="mt-2 text-slate-600 max-w-2xl">
                   Pelajari tutorial pengembangan web, panduan penyusunan modul ajar kurikulum, serta tips perawatan perangkat IT.
                 </p>
               </div>
               <Link
                 href="/berita"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700 transition"
+                className="group inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700 transition"
               >
-                Lihat Semua Artikel →
+                <span>Lihat Semua Artikel</span>
+                <span className="inline-block group-hover:translate-x-1 transition-transform">
+                  →
+                </span>
               </Link>
-            </div>
+            </motion.div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {posts.map((post) => (
-                <article
+              {posts.map((post, idx) => (
+                <motion.article
                   key={post.id}
-                  className="bg-slate-50 rounded-2xl overflow-hidden border border-slate-200/80 hover:shadow-lg transition-all flex flex-col"
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{ duration: 0.45, delay: idx * 0.1 }}
+                  className="group bg-slate-50 rounded-2xl overflow-hidden border border-slate-200/80 hover:bg-white hover:border-blue-200 hover:shadow-xl hover:shadow-blue-500/10 hover:-translate-y-1.5 transition-all duration-300 flex flex-col"
                 >
                   <Link
                     href={`/berita/${post.slug}`}
@@ -273,7 +319,7 @@ export default function Home({
                       title={post.title}
                       category={post.category?.name}
                       companyName={company.nama}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                   </Link>
                   <div className="p-6 flex-1 flex flex-col">
@@ -292,7 +338,7 @@ export default function Home({
                         })}
                       </time>
                     </div>
-                    <h3 className="text-lg font-bold text-slate-900 mb-2 line-clamp-2 hover:text-blue-600 transition">
+                    <h3 className="text-lg font-bold text-slate-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
                       <Link href={`/berita/${post.slug}`}>{post.title}</Link>
                     </h3>
                     <p className="text-sm text-slate-600 line-clamp-3 mb-4 flex-1">
@@ -303,10 +349,13 @@ export default function Home({
                       href={`/berita/${post.slug}`}
                       className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 mt-auto"
                     >
-                      Baca Selengkapnya →
+                      <span>Baca Selengkapnya</span>
+                      <span className="inline-block group-hover:translate-x-1 transition-transform">
+                        →
+                      </span>
                     </Link>
                   </div>
-                </article>
+                </motion.article>
               ))}
             </div>
           </div>
@@ -314,33 +363,53 @@ export default function Home({
       )}
 
       {/* 7. Seksi Ulasan & Testimoni Klien */}
-      <TestimonialsSection testimonials={testimonials} />
+      <motion.div
+        variants={sectionReveal}
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+      >
+        <TestimonialsSection testimonials={testimonials} />
+      </motion.div>
 
       {/* 8. Formulir Pemesanan & Kontak Konsultasi */}
-      <ContactSection
-        company={company}
-        services={services}
-        formOrder={formOrder}
-        setFormOrder={setFormOrder}
-        onSubmitOrder={handleSubmitOrder}
-        loadingOrder={loadingOrder}
-      />
+      <motion.div
+        variants={sectionReveal}
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.15 }}
+      >
+        <ContactSection
+          company={company}
+          services={services}
+          formOrder={formOrder}
+          setFormOrder={setFormOrder}
+          onSubmitOrder={handleSubmitOrder}
+          loadingOrder={loadingOrder}
+        />
+      </motion.div>
 
       {/* 9. Footer Terpadu (Lengkap dengan Link Legalitas AdSense) */}
       <Footer />
 
-      {/* 10. Tombol Mengambang WhatsApp (Floating WhatsApp) */}
-      <a
+      {/* 10. Tombol Mengambang WhatsApp (Floating WhatsApp dengan Efek Spring & Pulse) */}
+      <motion.a
+        initial={{ scale: 0, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 260, damping: 20, delay: 0.6 }}
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.95 }}
         href={`https://wa.me/${company.whatsapp}?text=Halo%20Admin%20${encodeURIComponent(company.nama)},%20saya%20ingin%20konsultasi%20layanan`}
         target="_blank"
         rel="noreferrer"
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-xl shadow-emerald-500/30 hover:scale-110 transition-transform"
+        className="fixed bottom-6 right-6 z-50 w-14 h-14 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-xl shadow-emerald-500/30 transition-colors"
         title="Hubungi Admin via WhatsApp"
       >
-        <svg className="w-8 h-8 fill-current" viewBox="0 0 24 24">
+        <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-25 pointer-events-none" />
+        <svg className="w-8 h-8 fill-current relative z-10" viewBox="0 0 24 24">
           <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.771-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.007c.101.005.232-.038.362.275.145.346.491 1.198.534 1.285.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86.173.086.275.072.376-.044.101-.116.433-.506.549-.68.116-.173.231-.144.39-.086s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.099.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.125.556 4.122 1.523 5.864l-1.623 5.964 6.136-1.609c1.678.916 3.597 1.436 5.632 1.436 6.627 0 12-5.373 12-12 0-6.627-5.373-12-12-12z" />
         </svg>
-      </a>
+      </motion.a>
 
       {/* 11. Tombol Menggulung ke Atas (Scroll to Top) */}
       <ScrollToTop />
