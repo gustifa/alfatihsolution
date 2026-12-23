@@ -39,45 +39,83 @@ Route::get('/berita/{slug}', [PublicController::class, 'beritaDetail'])->name('b
 |--------------------------------------------------------------------------
 */
 Route::get('/sitemap.xml', function () {
-    $posts = Post::where('status', 'published')
+    $posts = Post::query()
+        ->where('status', 'published')
         ->whereNotNull('published_at')
         ->where('published_at', '<=', now())
         ->latest('updated_at')
-        ->get();
+        ->get(['slug', 'updated_at', 'created_at']);
 
-    $services = Service::where('is_active', true)->get();
-    $products = Product::where('is_active', true)->get();
+    $services = Schema::hasTable('services')
+        ? Service::where('is_active', true)->get(['slug', 'updated_at', 'created_at'])
+        : collect();
+
+    $products = Schema::hasTable('products')
+        ? Product::where('is_active', true)->get(['slug', 'updated_at', 'created_at'])
+        : collect();
 
     $xml = '<?xml version="1.0" encoding="UTF-8"?>';
     $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
 
-    // Halaman Utama & Statis (termasuk /tentang-kami)
-    $staticUrls = ['/', '/tentang-kami', '/berita', '/privacy-policy', '/disclaimer', '/terms'];
-    foreach ($staticUrls as $url) {
-        $xml .= '<url><loc>' . url($url) . '</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>';
+    // Halaman Utama & Statis
+    $staticUrls = [
+        ['path' => '/', 'freq' => 'daily', 'priority' => '1.0'],
+        ['path' => '/berita', 'freq' => 'daily', 'priority' => '0.9'],
+        ['path' => '/tentang-kami', 'freq' => 'monthly', 'priority' => '0.8'],
+        ['path' => '/privacy-policy', 'freq' => 'yearly', 'priority' => '0.5'],
+        ['path' => '/disclaimer', 'freq' => 'yearly', 'priority' => '0.5'],
+        ['path' => '/terms', 'freq' => 'yearly', 'priority' => '0.5'],
+    ];
+
+    foreach ($staticUrls as $item) {
+        $xml .= '<url>';
+        $xml .= '<loc>' . e(url($item['path'])) . '</loc>';
+        $xml .= '<changefreq>' . $item['freq'] . '</changefreq>';
+        $xml .= '<priority>' . $item['priority'] . '</priority>';
+        $xml .= '</url>';
     }
 
     // Artikel Blog Published
     foreach ($posts as $post) {
+        $lastmod = $post->updated_at ?? $post->created_at;
         $xml .= '<url>';
-        $xml .= '<loc>' . url('/berita/' . $post->slug) . '</loc>';
-        $xml .= '<lastmod>' . $post->updated_at->toAtomString() . '</lastmod>';
-        $xml .= '<changefreq>monthly</changefreq>';
-        $xml .= '<priority>0.9</priority>';
+        $xml .= '<loc>' . e(url('/berita/' . $post->slug)) . '</loc>';
+        if ($lastmod) {
+            $xml .= '<lastmod>' . $lastmod->toAtomString() . '</lastmod>';
+        }
+        $xml .= '<changefreq>weekly</changefreq>';
+        $xml .= '<priority>0.8</priority>';
         $xml .= '</url>';
     }
 
-    // Layanan & Produk Aktif
+    // Layanan & Produk Aktif (pastikan route /layanan/{slug} & /produk/{slug} tersedia)
     foreach ($services as $service) {
-        $xml .= '<url><loc>' . url('/layanan/' . $service->slug) . '</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>';
+        $lastmod = $service->updated_at ?? $service->created_at;
+        $xml .= '<url>';
+        $xml .= '<loc>' . e(url('/layanan/' . $service->slug)) . '</loc>';
+        if ($lastmod) {
+            $xml .= '<lastmod>' . $lastmod->toAtomString() . '</lastmod>';
+        }
+        $xml .= '<changefreq>monthly</changefreq>';
+        $xml .= '<priority>0.7</priority>';
+        $xml .= '</url>';
     }
+
     foreach ($products as $product) {
-        $xml .= '<url><loc>' . url('/produk/' . $product->slug) . '</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>';
+        $lastmod = $product->updated_at ?? $product->created_at;
+        $xml .= '<url>';
+        $xml .= '<loc>' . e(url('/produk/' . $product->slug)) . '</loc>';
+        if ($lastmod) {
+            $xml .= '<lastmod>' . $lastmod->toAtomString() . '</lastmod>';
+        }
+        $xml .= '<changefreq>monthly</changefreq>';
+        $xml .= '<priority>0.7</priority>';
+        $xml .= '</url>';
     }
 
     $xml .= '</urlset>';
 
-    return response($xml, 200)->header('Content-Type', 'application/xml');
+    return response($xml, 200)->header('Content-Type', 'application/xml; charset=UTF-8');
 })->name('sitemap');
 
 Route::get('/tentang-kami', fn () => Inertia::render('About', [
@@ -99,6 +137,7 @@ Route::get('/privacy-policy', fn () => Inertia::render('Legal/PrivacyPolicy', [
 ]))->name('privacy');
 
 Route::get('/disclaimer', fn () => Inertia::render('Legal/Disclaimer', [
+    'company' => CompanyProfile::first(),
     'seo' => [
         'title' => 'Disclaimer - Al-Fatih Solution',
         'description' => 'Sanggahan dan batasan tanggung jawab informasi pada website Al-Fatih Solution.',
@@ -107,6 +146,7 @@ Route::get('/disclaimer', fn () => Inertia::render('Legal/Disclaimer', [
 ]))->name('disclaimer');
 
 Route::get('/terms', fn () => Inertia::render('Legal/Terms', [
+    'company' => CompanyProfile::first(),
     'seo' => [
         'title' => 'Syarat & Ketentuan - Al-Fatih Solution',
         'description' => 'Syarat dan ketentuan penggunaan layanan serta produk digital Al-Fatih Solution.',
