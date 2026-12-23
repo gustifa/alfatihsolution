@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\ServerTools;
 use App\Filament\Pages\SystemLogs;
 use App\Filament\Resources\AiSettingResource;
 use App\Filament\Resources\CompanyProfileResource;
@@ -95,6 +96,7 @@ class AdminPanelProvider extends PanelProvider
             ->pages([
                 Pages\Dashboard::class,
                 SystemLogs::class,
+                ServerTools::class,
             ])
             ->widgets([
                 WelcomeBannerWidget::class,
