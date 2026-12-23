@@ -508,7 +508,11 @@ PROMPT;
             if ($response->successful() && str_starts_with($contentType, 'image/') && strlen($response->body()) > 2048) {
                 $ext = str_contains($contentType, 'png') ? 'png' : (str_contains($contentType, 'webp') ? 'webp' : 'jpg');
                 $filename = $directory . '/' . Str::uuid() . '.' . $ext;
-                Storage::disk('public')->put($filename, $response->body());
+
+                // Sematkan watermark nama domain otomatis sebelum disimpan ke storage
+                $watermarkedBinary = $this->applyDomainWatermark($response->body(), $ext);
+
+                Storage::disk('public')->put($filename, $watermarkedBinary);
 
                 return $filename;
             }
@@ -523,6 +527,93 @@ PROMPT;
         }
 
         return null;
+    }
+
+    /**
+     * Menambahkan badge watermark nama domain (contoh: alfatihsolution.com) yang jelas & proporsional
+     * di pojok kanan bawah gambar menggunakan ekstensi GD bawaan PHP.
+     */
+    protected function applyDomainWatermark(string $imageBinary, string $ext = 'jpg'): string
+    {
+        if (! function_exists('imagecreatefromstring') || ! function_exists('imagecreatetruecolor')) {
+            Log::warning('Watermark dilewati: Ekstensi PHP GD belum aktif.');
+
+            return $imageBinary;
+        }
+
+        $image = @imagecreatefromstring($imageBinary);
+        if (! $image) {
+            return $imageBinary;
+        }
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+
+        // Ambil nama domain dari APP_URL (jika localhost, tetap tampilkan alfatihsolution.com)
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: '';
+        $watermarkText = ($host === '' || str_contains($host, 'localhost') || $host === '127.0.0.1')
+            ? 'alfatihsolution.com'
+            : strtolower($host);
+
+        // Buat kanvas teks sementara lalu perbesar ~2.2x agar terbaca jelas pada gambar 1200x675px
+        $font = 5;
+        $rawW = imagefontwidth($font) * strlen($watermarkText);
+        $rawH = imagefontheight($font);
+
+        $txtCanvas = imagecreatetruecolor($rawW, $rawH);
+        imagesavealpha($txtCanvas, true);
+        $trans = imagecolorallocatealpha($txtCanvas, 0, 0, 0, 127);
+        imagefill($txtCanvas, 0, 0, $trans);
+        $white = imagecolorallocate($txtCanvas, 255, 255, 255);
+        imagestring($txtCanvas, $font, 0, 0, $watermarkText, $white);
+
+        $scale = max(1.8, round($width / 550, 1));
+        $scaledTextW = (int) round($rawW * $scale);
+        $scaledTextH = (int) round($rawH * $scale);
+
+        $padX = (int) round(18 * ($scale / 2));
+        $padY = (int) round(10 * ($scale / 2));
+        $marginX = 24;
+        $marginY = 24;
+
+        $boxW = $scaledTextW + ($padX * 2);
+        $boxH = $scaledTextH + ($padY * 2);
+
+        $x1 = max(0, $width - $boxW - $marginX);
+        $y1 = max(0, $height - $boxH - $marginY);
+        $x2 = min($width - 1, $x1 + $boxW);
+        $y2 = min($height - 1, $y1 + $boxH);
+
+        imagealphablending($image, true);
+        $bgColor = imagecolorallocatealpha($image, 15, 23, 42, 30);      // Latar gelap kontras
+        $borderColor = imagecolorallocatealpha($image, 56, 189, 248, 15); // Garis tepi cyan
+        imagefilledrectangle($image, $x1, $y1, $x2, $y2, $bgColor);
+        imagerectangle($image, $x1, $y1, $x2, $y2, $borderColor);
+
+        imagecopyresampled(
+            $image,
+            $txtCanvas,
+            $x1 + $padX,
+            $y1 + $padY,
+            0,
+            0,
+            $scaledTextW,
+            $scaledTextH,
+            $rawW,
+            $rawH
+        );
+        imagedestroy($txtCanvas);
+
+        ob_start();
+        match ($ext) {
+            'png' => imagepng($image, null, 8),
+            'webp' => function_exists('imagewebp') ? imagewebp($image, null, 88) : imagejpeg($image, null, 88),
+            default => imagejpeg($image, null, 88),
+        };
+        $output = ob_get_clean();
+        imagedestroy($image);
+
+        return $output ?: $imageBinary;
     }
 
     protected function searchWikimediaFallbackImage(string $query): ?string
