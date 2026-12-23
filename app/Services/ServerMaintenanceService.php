@@ -4,11 +4,12 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
+use Throwable;
 
 class ServerMaintenanceService
 {
     /**
-     * @return array<int, string>
+     * @return array<string, string>
      */
     public function allowedArtisanCommands(): array
     {
@@ -18,6 +19,7 @@ class ServerMaintenanceService
             'shield:sync-generate' => 'Generate & sinkronkan permission Shield',
             'permission:cache-reset' => 'Reset cache Spatie Permission',
             'storage:link' => 'Pastikan symlink storage aktif',
+            'migrate:status' => 'Cek status migrasi database',
         ];
     }
 
@@ -31,16 +33,68 @@ class ServerMaintenanceService
             return ['ok' => false, 'output' => 'Perintah Artisan tidak diizinkan.'];
         }
 
-        $process = new Process([PHP_BINARY, 'artisan', $command], base_path());
-        $process->setTimeout(120);
-        $process->run();
+        return $this->executeProcess([PHP_BINARY, 'artisan', $command], 120);
+    }
 
-        $output = trim($process->getOutput() . "\n" . $process->getErrorOutput());
+    /**
+     * Menjalankan perintah Artisan kustom dengan validasi whitelist & sanitasi argumen.
+     *
+     * @return array{ok: bool, output: string}
+     */
+    public function runCustomArtisan(string $rawInput): array
+    {
+        $trimmed = trim($rawInput);
+        if ($trimmed === '') {
+            return ['ok' => false, 'output' => 'Perintah Artisan kustom tidak boleh kosong.'];
+        }
 
-        return [
-            'ok' => $process->isSuccessful(),
-            'output' => $output !== '' ? $output : 'Selesai tanpa output.',
+        // Hapus awalan "php artisan " jika user mengetiknya lengkap
+        $trimmed = preg_replace('/^(php\s+)?artisan\s+/i', '', $trimmed) ?? $trimmed;
+
+        // Blokir karakter chaining / shell injection
+        if (preg_match('/[;&|`$><\r\n]/', $trimmed)) {
+            return ['ok' => false, 'output' => 'Karakter khusus/chaining tidak diizinkan demi keamanan.'];
+        }
+
+        $parts = preg_split('/\s+/', $trimmed) ?: [];
+        $command = $parts[0] ?? '';
+
+        $allowedExact = [
+            'optimize',
+            'optimize:clear',
+            'config:cache',
+            'config:clear',
+            'cache:clear',
+            'route:cache',
+            'route:clear',
+            'view:cache',
+            'view:clear',
+            'filament:cache-components',
+            'filament:clear-cached-components',
+            'shield:sync-generate',
+            'shield:generate',
+            'permission:cache-reset',
+            'storage:link',
+            'migrate:status',
+            'queue:restart',
         ];
+
+        $allowedPrefixes = [
+            'shield:',
+            'filament:',
+        ];
+
+        $isAllowed = in_array($command, $allowedExact, true)
+            || collect($allowedPrefixes)->contains(fn (string $prefix) => str_starts_with($command, $prefix));
+
+        if (! $isAllowed) {
+            return [
+                'ok' => false,
+                'output' => "Perintah '{$command}' ditolak karena tidak masuk whitelist.\nPerintah aman yang didukung: " . implode(', ', $allowedExact),
+            ];
+        }
+
+        return $this->executeProcess(array_merge([PHP_BINARY, 'artisan'], $parts), 120);
     }
 
     /**
@@ -56,16 +110,7 @@ class ServerMaintenanceService
             return ['ok' => false, 'output' => 'package.json tidak ditemukan di server.'];
         }
 
-        $process = new Process(['npm', 'run', $script], base_path());
-        $process->setTimeout(180);
-        $process->run();
-
-        $output = trim($process->getOutput() . "\n" . $process->getErrorOutput());
-
-        return [
-            'ok' => $process->isSuccessful(),
-            'output' => $output !== '' ? $output : 'Selesai tanpa output.',
-        ];
+        return $this->executeProcess(['npm', 'run', $script], 180);
     }
 
     /**
@@ -104,5 +149,37 @@ class ServerMaintenanceService
         }
 
         return $deleted;
+    }
+
+    /**
+     * @param  array<int, string>  $command
+     * @return array{ok: bool, output: string}
+     */
+    protected function executeProcess(array $command, int $timeout = 120): array
+    {
+        if (! function_exists('proc_open')) {
+            return [
+                'ok' => false,
+                'output' => 'Fungsi PHP proc_open() dinonaktifkan oleh server hosting. Gunakan Terminal cPanel/SSH.',
+            ];
+        }
+
+        try {
+            $process = new Process($command, base_path());
+            $process->setTimeout($timeout);
+            $process->run();
+
+            $output = trim($process->getOutput() . "\n" . $process->getErrorOutput());
+
+            return [
+                'ok' => $process->isSuccessful(),
+                'output' => $output !== '' ? $output : 'Selesai tanpa output.',
+            ];
+        } catch (Throwable $e) {
+            return [
+                'ok' => false,
+                'output' => 'Exception: ' . $e->getMessage(),
+            ];
+        }
     }
 }
