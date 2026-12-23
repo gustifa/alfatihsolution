@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\SystemLogs;
 use App\Filament\Resources\AiSettingResource;
 use App\Filament\Resources\CompanyProfileResource;
 use App\Filament\Resources\ConsultationOrderResource;
@@ -10,13 +11,13 @@ use App\Filament\Resources\PostResource;
 use App\Filament\Resources\ProductResource;
 use App\Filament\Resources\ServiceResource;
 use App\Filament\Resources\ServiceTicketResource;
+use App\Filament\Resources\Shield\CustomRoleResource;
 use App\Filament\Resources\TestimonialResource;
 use App\Filament\Resources\UserResource;
 use App\Filament\Widgets\AdminStatsOverview;
 use App\Filament\Widgets\WelcomeBannerWidget;
 use App\Models\CompanyProfile;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
-use BezhanSalleh\FilamentShield\Resources\RoleResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -40,8 +41,8 @@ class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        RoleResource::navigationGroup('Pengguna & Hak Akses');
-        RoleResource::navigationSort(2);
+        CustomRoleResource::navigationGroup('Pengguna & Hak Akses');
+        CustomRoleResource::navigationSort(2);
 
         return $panel
             ->default()
@@ -93,6 +94,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->pages([
                 Pages\Dashboard::class,
+                SystemLogs::class,
             ])
             ->widgets([
                 WelcomeBannerWidget::class,
