@@ -7,6 +7,7 @@ use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -465,25 +466,89 @@ PROMPT;
     }
 
     /**
-     * Menghasilkan gambar ilustrasi sesuai topik dan menyimpannya ke disk 'public'.
+     * Menghasilkan / mencari gambar ilustrasi sesuai topik dengan Multi-Source Fallback
+     * (AI Image Generator -> Wikimedia Commons) agar aman & anti-blokir di Shared Hosting.
      */
     public function generateAndSaveImage(string $prompt, string $directory = 'posts/thumbnails', int $width = 1200, int $height = 675): ?string
     {
-        $cleanPrompt = urlencode(trim($prompt) . ', clean modern tech editorial photography, no text, high resolution');
+        $cleanPrompt = trim($prompt);
+
+        // 1. Percobaan Utama: AI Image Generator (Pollinations)
+        $encodedPrompt = urlencode($cleanPrompt . ', clean modern tech editorial photography, no text, high resolution');
         $seed = random_int(1000, 999999);
-        $url = 'https://' . "image.pollinations.ai/prompt/{$cleanPrompt}?width={$width}&height={$height}&seed={$seed}&nologo=true";
+        $aiImageUrl = 'https://' . "image.pollinations.ai/prompt/{$encodedPrompt}?width={$width}&height={$height}&seed={$seed}&nologo=true";
 
+        $saved = $this->downloadAndStoreImage($aiImageUrl, $directory, 22);
+        if ($saved) {
+            return $saved;
+        }
+
+        // 2. Fallback Hosting: Cari foto relevan dari Wikimedia Commons API (Gratis, Tanpa Key, Cepat < 1 detik)
+        $wikiImageUrl = $this->searchWikimediaFallbackImage($cleanPrompt);
+        if ($wikiImageUrl) {
+            return $this->downloadAndStoreImage($wikiImageUrl, $directory, 15);
+        }
+
+        return null;
+    }
+
+    protected function downloadAndStoreImage(string $url, string $directory, int $timeout = 20): ?string
+    {
         try {
-            $response = Http::withoutVerifying()->timeout(35)->get($url);
+            $response = Http::withoutVerifying()
+                ->withHeaders([
+                    'User-Agent' => 'AlfatihSolutionBot/1.0 (https://' . 'alfatihsolution.com)',
+                    'Accept' => 'image/*',
+                ])
+                ->timeout($timeout)
+                ->get($url);
 
-            if ($response->successful() && str_starts_with((string) $response->header('Content-Type'), 'image/')) {
-                $filename = $directory . '/' . Str::uuid() . '.jpg';
+            $contentType = strtolower((string) $response->header('Content-Type'));
+
+            if ($response->successful() && str_starts_with($contentType, 'image/') && strlen($response->body()) > 2048) {
+                $ext = str_contains($contentType, 'png') ? 'png' : (str_contains($contentType, 'webp') ? 'webp' : 'jpg');
+                $filename = $directory . '/' . Str::uuid() . '.' . $ext;
                 Storage::disk('public')->put($filename, $response->body());
 
                 return $filename;
             }
+
+            Log::warning('AI Image Download Gagal', [
+                'url' => $url,
+                'status' => $response->status(),
+                'content_type' => $contentType,
+            ]);
+        } catch (Exception $e) {
+            Log::warning('AI Image Exception: ' . $e->getMessage(), ['url' => $url]);
+        }
+
+        return null;
+    }
+
+    protected function searchWikimediaFallbackImage(string $query): ?string
+    {
+        $keywords = implode(' ', array_slice(preg_split('/\s+/', preg_replace('/[^a-zA-Z0-9\s]/', '', $query)), 0, 3));
+        if ($keywords === '') {
+            $keywords = 'software programming computer';
+        }
+
+        try {
+            $apiUrl = 'https://' . 'commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='
+                . urlencode('filetype:bitmap ' . $keywords)
+                . '&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url&iiurlwidth=1200&format=json';
+
+            $response = Http::withoutVerifying()
+                ->withHeaders(['User-Agent' => 'AlfatihSolutionBot/1.0'])
+                ->timeout(10)
+                ->get($apiUrl);
+
+            foreach ($response->json('query.pages', []) as $page) {
+                if (! empty($page['imageinfo'][0]['thumburl'])) {
+                    return $page['imageinfo'][0]['thumburl'];
+                }
+            }
         } catch (Exception) {
-            // Biarkan pembuatan artikel tetap sukses walaupun server gambar sedang lambat
+            // Abaikan jika gagal
         }
 
         return null;

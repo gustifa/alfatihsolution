@@ -30,6 +30,7 @@ use FilamentTiptapEditor\Enums\TiptapOutput;
 use FilamentTiptapEditor\TiptapEditor;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Livewire\Component;
 
 class PostResource extends Resource
 {
@@ -111,7 +112,7 @@ class PostResource extends Resource
                                 ->default(true)
                                 ->helperText('Otomatis membuat gambar thumbnail 16:9 (1200x675px) dan menyisipkan ilustrasi di dalam isi artikel.'),
                         ])
-                        ->action(function (array $data, Set $set) {
+                        ->action(function (array $data, Component $livewire) {
                             try {
                                 $settingId = ($data['ai_setting_id'] ?? 'auto') === 'auto'
                                     ? null
@@ -126,28 +127,33 @@ class PostResource extends Resource
                                     $withImages
                                 );
 
-                                $set('title', $result['title']);
-                                $set('slug', Str::slug($result['title']));
-                                $set('content', $result['content']);
-                                $set('meta_title', $result['title']);
-                                $set('meta_description', $result['meta_description']);
-                                $set('meta_keywords', $data['keywords'] ?? '');
-                                $set('status', 'draft');
+                                $formState = array_merge($livewire->data ?? [], [
+                                    'author_id' => auth()->id(),
+                                    'title' => $result['title'],
+                                    'slug' => Str::slug($result['title']),
+                                    'content' => $result['content'],
+                                    'meta_title' => $result['title'],
+                                    'meta_description' => $result['meta_description'],
+                                    'meta_keywords' => $data['keywords'] ?? '',
+                                    'status' => 'draft',
+                                ]);
 
-                                // Wajib menggunakan key string UUID agar FileUpload (FilePond) Filament langsung menampilkan pratinjau
                                 if ($withImages && ! empty($result['featured_image'])) {
-                                    $set('featured_image', [
+                                    $formState['featured_image'] = [
                                         (string) Str::uuid() => $result['featured_image'],
-                                    ]);
+                                    ];
                                 }
 
+                                // Memaksa seluruh form Filament (termasuk FileUpload FilePond) melakukan re-hydrate state
+                                $livewire->form->fill($formState);
+
                                 $imageInfo = ($withImages && ! empty($result['featured_image']))
-                                    ? ' beserta gambar thumbnail & ilustrasi'
-                                    : '';
+                                    ? " (Gambar tersimpan: {$result['featured_image']})"
+                                    : ' (Catatan: Gambar otomatis tidak tersedia saat ini, Anda dapat mengunggah thumbnail manual)';
 
                                 Notification::make()
                                     ->title('Draf Artikel Berhasil Dibuat!')
-                                    ->body("Dihasilkan{$imageInfo} oleh {$result['used_provider']} ({$result['used_host']}) menggunakan model {$result['used_model']}.")
+                                    ->body("Dihasilkan oleh {$result['used_provider']} ({$result['used_host']}) menggunakan model {$result['used_model']}{$imageInfo}.")
                                     ->success()
                                     ->send();
                             } catch (Exception $e) {
