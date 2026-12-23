@@ -51,7 +51,6 @@ export default function BeritaDetail({ post, relatedPosts = [] }) {
       ? post.content.replace(/<[^>]*>?/gm, "").substring(0, 160)
       : `Baca panduan dan artikel lengkap di ${namaPerusahaan}.`);
 
-  // Penyempurnaan 2: Pastikan nama penulis tampil profesional (Title Case)
   const formatAuthorName = (rawName) => {
     if (!rawName) return `Tim Redaksi ${namaPerusahaan}`;
     return rawName
@@ -122,13 +121,12 @@ export default function BeritaDetail({ post, relatedPosts = [] }) {
     ],
   };
 
-  // Penyempurnaan 1 & CodeBlock: Hapus duplikasi gambar thumbnail di konten + render CodeBlockViewer
+  // Hapus duplikasi gambar thumbnail di konten + render CodeBlockViewer
   const renderContentWithCodeBlocks = (htmlContent) => {
     if (!htmlContent) return null;
 
     let cleanedHtml = htmlContent;
 
-    // Jika artikel punya featured_image, hapus tag <img>/<figure> di konten yang memakai nama file yang sama
     if (post?.featured_image) {
       const thumbFilename = post.featured_image.split("/").pop();
       if (thumbFilename) {
@@ -262,7 +260,6 @@ export default function BeritaDetail({ post, relatedPosts = [] }) {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/45 to-transparent"></div>
 
-              {/* Penyempurnaan 3: Tombol Kontras Tinggi di atas Gambar Terang */}
               <div className="absolute top-6 left-6 z-10">
                 <Link
                   href="/berita"
@@ -385,10 +382,16 @@ export default function BeritaDetail({ post, relatedPosts = [] }) {
 
             <div
               className="prose prose-lg max-w-none text-gray-700 leading-relaxed prose-headings:text-slate-900 prose-headings:font-bold prose-a:text-blue-600 hover:prose-a:text-blue-800
+                [&_h2]:text-2xl [&_h2]:sm:text-3xl [&_h2]:font-extrabold [&_h2]:text-slate-900 [&_h2]:mt-8 [&_h2]:mb-4 [&_h2]:leading-snug
+                [&_h3]:text-xl [&_h3]:sm:text-2xl [&_h3]:font-bold [&_h3]:text-slate-800 [&_h3]:mt-6 [&_h3]:mb-3
+                [&_h4]:text-lg [&_h4]:font-semibold [&_h4]:text-slate-800 [&_h4]:mt-4 [&_h4]:mb-2
+                [&_p]:mb-4 [&_p]:leading-relaxed
+                [&_a]:text-blue-600 [&_a]:underline hover:[&_a]:text-blue-800
+                [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:bg-blue-50/50 [&_blockquote]:py-2 [&_blockquote]:px-4 [&_blockquote]:my-6 [&_blockquote]:italic [&_blockquote]:text-slate-700 [&_blockquote]:rounded-r-lg
                 [&_figure]:flex [&_figure]:flex-col [&_figure]:items-center [&_figure]:mx-auto [&_figure]:my-8 [&_figure]:text-center
-                [&_img]:mx-auto [&_img]:rounded-2xl [&_img]:shadow-md
+                [&_img]:mx-auto [&_img]:rounded-2xl [&_img]:shadow-md [&_img]:my-6 [&_img]:max-w-full [&_img]:h-auto
                 [&_figcaption]:mt-3 [&_figcaption]:text-sm [&_figcaption]:text-gray-500 [&_figcaption]:italic [&_figcaption]:text-center
-                [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:ml-6 [&_ul]:ml-6 [&_li]:mb-1.5
+                [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:ml-6 [&_ul]:ml-6 [&_ol]:mb-4 [&_ul]:mb-4 [&_li]:mb-1.5
                 [&_:not(pre)>code]:bg-slate-100 [&_:not(pre)>code]:text-pink-600 [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded [&_:not(pre)>code]:text-sm [&_:not(pre)>code]:font-mono"
             >
               {renderContentWithCodeBlocks(post?.content)}

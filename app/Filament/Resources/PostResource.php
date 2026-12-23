@@ -5,7 +5,10 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\PostResource\Pages;
 use App\Models\AiSetting;
 use App\Models\Post;
+use App\Services\AdsenseHumanizerService;
+use App\Services\AdsenseLegalPageGeneratorService;
 use App\Services\AiArticleGeneratorService;
+use App\Services\InternalLinkSuggesterService;
 use Exception;
 use Filament\Forms;
 use Filament\Forms\Components\Actions;
@@ -20,6 +23,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -66,7 +70,7 @@ class PostResource extends Resource
                 Hidden::make('author_id')
                     ->default(fn () => auth()->id()),
 
-                // Tombol Generator Draf Artikel & Gambar AI (Smart Load Balancer & Dynamic Host)
+                // Baris Aksi AI & AdSense (4 Service Independen Terpisah)
                 Actions::make([
                     Action::make('generate_ai_draft')
                         ->label('✨ Buat Draf Artikel AI')
@@ -126,13 +130,11 @@ class PostResource extends Resource
                                     $withImages
                                 );
 
-                                // Buat slug unik otomatis agar tidak pernah gagal validasi duplikat
                                 $baseSlug = Str::slug($result['title']);
                                 $uniqueSlug = Post::where('slug', $baseSlug)->exists()
                                     ? $baseSlug . '-' . strtolower(Str::random(4))
                                     : $baseSlug;
 
-                                // Simpan langsung sebagai Draft ke database agar FileUpload merender pratinjau dari disk 'public'
                                 $post = Post::create([
                                     'author_id' => auth()->id(),
                                     'title' => $result['title'],
@@ -163,6 +165,119 @@ class PostResource extends Resource
                                     ->danger()
                                     ->send();
                             }
+                        }),
+
+                    Action::make('humanize_for_adsense')
+                        ->label('🛡️ Humanize & Optimasi Lolos AdSense')
+                        ->icon('heroicon-o-shield-check')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Optimasi Kalimat Anti-Penolakan Google AdSense')
+                        ->modalDescription('Menulis ulang gaya bahasa artikel agar lebih natural seperti tulisan praktisi, menghilangkan frasa klise robotik AI, dan memperdalam standar E-E-A-T tanpa menghapus gambar maupun blok kode yang ada.')
+                        ->modalSubmitActionLabel('Mulai Optimasi Sekarang')
+                        ->action(function (Get $get, Set $set, ?Post $record) {
+                            try {
+                                $htmlContent = static::extractEditorHtml($get('content'), $record);
+                                $title = is_array($get('title')) ? '' : (string) $get('title');
+                                $keywords = is_array($get('meta_keywords'))
+                                    ? implode(', ', $get('meta_keywords'))
+                                    : (string) $get('meta_keywords');
+
+                                $result = app(AdsenseHumanizerService::class)->optimizeArticle(
+                                    $htmlContent,
+                                    $title,
+                                    $keywords
+                                );
+
+                                $set('content', $result['content']);
+
+                                Notification::make()
+                                    ->title('Artikel Berhasil Di-Humanize!')
+                                    ->body("Dioptimasi untuk standar AdSense oleh {$result['used_provider']} ({$result['used_model']}). Klik Save Changes untuk menyimpan.")
+                                    ->success()
+                                    ->send();
+                            } catch (Exception $e) {
+                                Notification::make()
+                                    ->title('Gagal Mengoptimasi Artikel')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
+
+                    Action::make('suggest_internal_links')
+                        ->label('🔗 Sisipkan Internal Link')
+                        ->icon('heroicon-o-link')
+                        ->color('info')
+                        ->action(function (Get $get, Set $set, ?Post $record) {
+                            try {
+                                $htmlContent = static::extractEditorHtml($get('content'), $record);
+
+                                $result = app(InternalLinkSuggesterService::class)->injectInternalLinks(
+                                    $htmlContent,
+                                    $record?->id,
+                                    3
+                                );
+
+                                $set('content', $result['content']);
+
+                                Notification::make()
+                                    ->title("{$result['inserted_count']} Internal Link Berhasil Disisipkan!")
+                                    ->body('Tautan ke artikel terkait telah ditambahkan secara natural. Klik Save Changes untuk menyimpan.')
+                                    ->success()
+                                    ->send();
+                            } catch (Exception $e) {
+                                Notification::make()
+                                    ->title('Internal Link Belum Dapat Disisipkan')
+                                    ->body($e->getMessage())
+                                    ->warning()
+                                    ->send();
+                            }
+                        }),
+
+                    Action::make('generate_adsense_legal_page')
+                        ->label('⚖️ Buat Halaman Legal AdSense')
+                        ->icon('heroicon-o-document-check')
+                        ->color('gray')
+                        ->modalHeading('Generator Halaman Wajib Google AdSense')
+                        ->modalDescription('Membuat otomatis konten Kebijakan Privasi (DART Cookie AdSense), Disclaimer, atau Ketentuan Layanan siap publikasi.')
+                        ->modalSubmitActionLabel('Isi Konten Halaman Legal')
+                        ->form([
+                            Select::make('legal_type')
+                                ->label('Jenis Halaman Legal')
+                                ->options([
+                                    'privacy_policy' => 'Kebijakan Privasi (Privacy Policy - Wajib AdSense)',
+                                    'disclaimer' => 'Disclaimer (Penyangkalan Konten & Teknis)',
+                                    'terms_of_service' => 'Ketentuan Layanan (Terms of Service)',
+                                ])
+                                ->default('privacy_policy')
+                                ->required(),
+
+                            TextInput::make('contact_email')
+                                ->label('Email Resmi Kontak')
+                                ->default('admin@alfatihsolution.com')
+                                ->email()
+                                ->required(),
+                        ])
+                        ->action(function (array $data, Set $set) {
+                            $page = app(AdsenseLegalPageGeneratorService::class)->generate(
+                                $data['legal_type'],
+                                'Alfatih Solution',
+                                url('/'),
+                                $data['contact_email']
+                            );
+
+                            $set('title', $page['title']);
+                            $set('slug', $page['slug']);
+                            $set('meta_title', $page['title']);
+                            $set('meta_description', $page['meta_description']);
+                            $set('content', $page['content']);
+
+                            Notification::make()
+                                ->title("Draf {$page['title']} Berhasil Dibuat!")
+                                ->body('Silakan periksa detail kontak lalu simpan dan tautkan URL-nya di Footer website.')
+                                ->success()
+                                ->send();
                         }),
                 ])->columnSpanFull(),
 
@@ -270,6 +385,22 @@ class PostResource extends Resource
                     ])->columnSpan(1),
                 ]),
             ]);
+    }
+
+    /**
+     * Mengekstrak string HTML secara aman dari state TiptapEditor (baik berupa string maupun array ProseMirror).
+     */
+    protected static function extractEditorHtml(mixed $rawContent, ?Post $record = null): string
+    {
+        if (is_array($rawContent)) {
+            if (function_exists('tiptap_converter')) {
+                return tiptap_converter()->asHTML($rawContent);
+            }
+
+            return (string) ($record?->content ?? '');
+        }
+
+        return (string) $rawContent;
     }
 
     public static function table(Table $table): Table
