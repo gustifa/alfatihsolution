@@ -4,13 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // 1. Jalur Trait LogsActivity yang benar
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 
 // 2. Jalur LogOptions yang benar berdasarkan dokumentasi resmi Spatie v5
 use Spatie\Activitylog\Support\LogOptions;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Post extends Model
 {
@@ -18,6 +19,13 @@ class Post extends Model
     use LogsActivity;
 
     protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'published_at' => 'datetime',
+        ];
+    }
 
     public function author(): BelongsTo
     {
@@ -30,7 +38,7 @@ class Post extends Model
         return LogOptions::defaults()
             ->logAll()
             ->logOnlyDirty()
-            ->dontLogEmptyChanges() // <-- Ubah bagian ini
+            ->dontLogEmptyChanges()
             ->useLogName('Manajemen Berita');
     }
 
@@ -42,5 +50,10 @@ class Post extends Model
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class);
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
     }
 }

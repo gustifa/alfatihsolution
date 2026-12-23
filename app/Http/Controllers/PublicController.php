@@ -14,6 +14,7 @@ use App\Models\CompanyProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\Schema;
 
 class PublicController extends Controller
 {
@@ -145,6 +146,22 @@ class PublicController extends Controller
             ->take(3)
             ->get();
 
+        $comments = collect();
+        $commentsCount = 0;
+
+        if (Schema::hasTable('comments')) {
+            $comments = $post->comments()
+                ->where('status', 'approved')
+                ->whereNull('parent_id')
+                ->with(['user:id,name,avatar', 'replies'])
+                ->latest()
+                ->get();
+
+            $commentsCount = $post->comments()
+                ->where('status', 'approved')
+                ->count();
+        }
+
         $metaTitle = ($post->meta_title ?: $post->title) . ' | ' . $profilData['nama'];
         $metaDesc = $post->meta_description ?: Str::limit(strip_tags($post->content), 155);
         $metaImage = $post->featured_image
@@ -155,6 +172,12 @@ class PublicController extends Controller
             'profil' => $profilData,
             'post' => $post,
             'relatedPosts' => $relatedPosts,
+            'comments' => $comments,
+            'commentsCount' => $commentsCount,
+            'flash' => [
+                'success' => session('success'),
+                'error' => session('error'),
+            ],
             'seo' => [
                 'title' => $metaTitle,
                 'description' => $metaDesc,

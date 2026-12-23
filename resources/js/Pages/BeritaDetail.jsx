@@ -5,10 +5,17 @@ import Navbar from "@/Components/Navbar";
 import Footer from "@/Components/Footer";
 import PostThumbnail from "@/Components/PostThumbnail";
 import CodeBlockViewer from "@/Components/CodeBlockViewer";
+import CommentSection from "@/Components/CommentSection";
 import ScrollToTop from "./HomeSections/ScrollToTop";
 import { fadeInUp, staggerContainer } from "@/Components/Animations";
 
-export default function BeritaDetail({ post, relatedPosts = [] }) {
+export default function BeritaDetail({
+  post,
+  relatedPosts = [],
+  comments = [],
+  commentsCount = 0,
+  flash = {},
+}) {
   const { url, props } = usePage();
   const profil = props.profil || {};
   const namaPerusahaan = profil.nama || "Al-Fatih Solution";
@@ -210,6 +217,11 @@ export default function BeritaDetail({ post, relatedPosts = [] }) {
     } else {
       handleCopyLink();
     }
+  };
+
+  const mergedFlash = {
+    success: flash?.success ?? props.flash?.success ?? null,
+    error: flash?.error ?? props.flash?.error ?? null,
   };
 
   return (
@@ -548,6 +560,16 @@ export default function BeritaDetail({ post, relatedPosts = [] }) {
                 )}
               </AnimatePresence>
             </div>
+
+            {/* KOMENTAR & DISKUSI (GOOGLE OAUTH) */}
+            {post?.slug && (
+              <CommentSection
+                postSlug={post.slug}
+                comments={comments}
+                commentsCount={commentsCount}
+                flash={mergedFlash}
+              />
+            )}
           </div>
         </motion.article>
 

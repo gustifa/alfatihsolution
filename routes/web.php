@@ -3,6 +3,8 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
+use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\PostCommentController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\TrackingController;
 use App\Models\CompanyProfile;
@@ -27,11 +29,29 @@ Route::post('/order-konsultasi', [PublicController::class, 'order'])->name('orde
 
 /*
 |--------------------------------------------------------------------------
-| 2. Blog & Artikel SEO (Terhubung ke PublicController & app.blade.php)
+| 2. Blog & Artikel SEO + Komentar (Terhubung ke PublicController & app.blade.php)
 |--------------------------------------------------------------------------
 */
 Route::get('/berita', [PublicController::class, 'berita'])->name('berita.index');
 Route::get('/berita/{slug}', [PublicController::class, 'beritaDetail'])->name('berita.detail');
+Route::post('/berita/{post:slug}/comments', [PostCommentController::class, 'store'])
+    ->middleware(['auth', 'throttle:6,1'])
+    ->name('berita.comments.store');
+
+/*
+|--------------------------------------------------------------------------
+| 2b. Autentikasi Google OAuth (Komentar & Akun Pengunjung)
+|--------------------------------------------------------------------------
+*/
+Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])
+    ->middleware('throttle:20,1')
+    ->name('auth.google.redirect');
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])
+    ->middleware('throttle:20,1')
+    ->name('auth.google.callback');
+Route::post('/auth/logout', [GoogleAuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('auth.logout');
 
 /*
 |--------------------------------------------------------------------------

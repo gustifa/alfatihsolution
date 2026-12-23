@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Comment;
+use App\Models\Post;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+class PostCommentController extends Controller
+{
+    public function store(Request $request, Post $post): RedirectResponse
+    {
+        abort_unless($post->status === 'published', 404);
+
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'min:5', 'max:2000'],
+            'parent_id' => ['nullable', 'integer', 'exists:comments,id'],
+        ], [
+            'body.required' => 'Komentar tidak boleh kosong.',
+            'body.min' => 'Komentar minimal 5 karakter.',
+            'body.max' => 'Komentar maksimal 2000 karakter.',
+        ]);
+
+        $cleanBody = trim(strip_tags($validated['body']));
+        if (mb_strlen($cleanBody) < 5) {
+            return back()->withErrors(['body' => 'Komentar minimal 5 karakter.']);
+        }
+
+        $parentId = null;
+        if (! empty($validated['parent_id'])) {
+            $parent = Comment::where('id', $validated['parent_id'])
+                ->where('post_id', $post->id)
+                ->first();
+            $parentId = $parent?->id;
+        }
+
+        Comment::create([
+            'post_id' => $post->id,
+            'user_id' => $request->user()->id,
+            'parent_id' => $parentId,
+            'body' => $cleanBody,
+            'status' => 'pending', // Aman untuk moderasi & AdSense
+        ]);
+
+        return back()->with('success', 'Komentar terkirim dan menunggu moderasi admin.');
+    }
+}
