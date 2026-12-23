@@ -10,7 +10,6 @@ use App\Services\AdsenseLegalPageGeneratorService;
 use App\Services\AiArticleGeneratorService;
 use App\Services\InternalLinkSuggesterService;
 use Exception;
-use Filament\Forms;
 use Filament\Forms\Components\Actions;
 use Filament\Forms\Components\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -32,6 +31,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use FilamentTiptapEditor\Enums\TiptapOutput;
 use FilamentTiptapEditor\TiptapEditor;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -297,7 +297,7 @@ class PostResource extends Resource
                                 'title' => (string) ($get('title') ?: 'Tanpa Judul'),
                                 'status' => (string) ($get('status') ?: 'draft'),
                                 'category' => $record?->category?->name,
-                                'date' => now()->format('d M Y H:i'),
+                                'date' => now(config('app.timezone'))->format('d M Y H:i'),
                                 'featuredImage' => $featuredImage,
                                 'metaDescription' => (string) ($get('meta_description') ?? ''),
                                 'content' => $htmlContent,
@@ -345,13 +345,16 @@ class PostResource extends Resource
                                     ->live()
                                     ->afterStateUpdated(function ($state, Get $get, Set $set) {
                                         if ($state === 'published' && blank($get('published_at'))) {
-                                            $set('published_at', now());
+                                            $set('published_at', now(config('app.timezone')));
                                         }
                                     })
                                     ->required(),
 
                                 DateTimePicker::make('published_at')
-                                    ->label('Tanggal Publikasi'),
+                                    ->label('Tanggal & Jam Publikasi')
+                                    ->seconds(false)
+                                    ->timezone(config('app.timezone'))
+                                    ->helperText('Kosongkan jika draf manual. Isi tanggal & jam untuk publikasi otomatis via cron.'),
 
                                 FileUpload::make('featured_image')
                                     ->label('Gambar Utama (Thumbnail)')
@@ -456,6 +459,30 @@ class PostResource extends Resource
             : $record?->featured_image;
     }
 
+    /**
+     * Mengonversi nilai tanggal/waktu (Carbon, DateTimeInterface, atau string) ke Carbon secara aman.
+     */
+    protected static function parseDateTimeSafe(mixed $value): ?Carbon
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        if ($value instanceof Carbon) {
+            return $value->copy()->timezone(config('app.timezone'));
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value)->timezone(config('app.timezone'));
+        }
+
+        try {
+            return Carbon::parse((string) $value, config('app.timezone'));
+        } catch (Exception) {
+            return null;
+        }
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -492,10 +519,29 @@ class PostResource extends Resource
                     ->toggleable(),
 
                 TextColumn::make('published_at')
-                    ->label('Terbit')
-                    ->state(fn (Post $record) => $record->published_at ?? ($record->status === 'published' ? $record->created_at : null))
-                    ->dateTime('d M Y')
+                    ->label('Terbit / Jadwal')
+                    ->state(function (Post $record): ?Carbon {
+                        $rawDate = $record->published_at ?? ($record->status === 'published' ? $record->created_at : null);
+
+                        return static::parseDateTimeSafe($rawDate);
+                    })
+                    ->dateTime('d M Y H:i', config('app.timezone'))
                     ->placeholder('Belum dijadwalkan')
+                    ->description(function (Post $record): ?string {
+                        if ($record->status === 'published') {
+                            return 'Tayang';
+                        }
+
+                        $scheduledAt = static::parseDateTimeSafe($record->published_at);
+
+                        if (! $scheduledAt) {
+                            return 'Draf manual';
+                        }
+
+                        return $scheduledAt->isPast()
+                            ? 'Siap terbit (menunggu cron)'
+                            : 'Terjadwal otomatis';
+                    })
                     ->sortable(),
 
                 TextColumn::make('tags.name')
@@ -523,9 +569,13 @@ class PostResource extends Resource
                     ->requiresConfirmation()
                     ->action(function (Post $record) {
                         $isPublishing = $record->status !== 'published';
+                        $existingDate = static::parseDateTimeSafe($record->published_at);
+
                         $record->update([
                             'status' => $isPublishing ? 'published' : 'draft',
-                            'published_at' => $isPublishing ? ($record->published_at ?? now()) : $record->published_at,
+                            'published_at' => $isPublishing
+                                ? ($existingDate ?? now(config('app.timezone')))
+                                : $record->published_at,
                         ]);
 
                         Notification::make()
@@ -541,15 +591,19 @@ class PostResource extends Resource
                     ->modalWidth('4xl')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
-                    ->modalContent(fn (Post $record) => view('filament.posts.preview-modal', [
-                        'title' => $record->title,
-                        'status' => $record->status,
-                        'category' => $record->category?->name,
-                        'date' => optional($record->published_at ?? $record->created_at)->format('d M Y H:i'),
-                        'featuredImage' => $record->featured_image,
-                        'metaDescription' => $record->meta_description,
-                        'content' => $record->content,
-                    ])),
+                    ->modalContent(function (Post $record) {
+                        $displayDate = static::parseDateTimeSafe($record->published_at ?? $record->created_at);
+
+                        return view('filament.posts.preview-modal', [
+                            'title' => $record->title,
+                            'status' => $record->status,
+                            'category' => $record->category?->name,
+                            'date' => optional($displayDate)->format('d M Y H:i'),
+                            'featuredImage' => $record->featured_image,
+                            'metaDescription' => $record->meta_description,
+                            'content' => $record->content,
+                        ]);
+                    }),
                 Tables\Actions\Action::make('preview')
                     ->label('Lihat')
                     ->icon('heroicon-o-arrow-top-right-on-square')
