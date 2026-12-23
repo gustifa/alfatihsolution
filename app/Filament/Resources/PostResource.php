@@ -134,8 +134,11 @@ class PostResource extends Resource
                                 $set('meta_keywords', $data['keywords'] ?? '');
                                 $set('status', 'draft');
 
+                                // Wajib menggunakan key string UUID agar FileUpload (FilePond) Filament langsung menampilkan pratinjau
                                 if ($withImages && ! empty($result['featured_image'])) {
-                                    $set('featured_image', [$result['featured_image']]);
+                                    $set('featured_image', [
+                                        (string) Str::uuid() => $result['featured_image'],
+                                    ]);
                                 }
 
                                 $imageInfo = ($withImages && ! empty($result['featured_image']))
@@ -204,6 +207,7 @@ class PostResource extends Resource
                                     ->image()
                                     ->disk('public')
                                     ->directory('posts/thumbnails')
+                                    ->visibility('public')
                                     ->imageEditor()
                                     ->imageResizeMode('cover')
                                     ->imageResizeTargetWidth('1200')
