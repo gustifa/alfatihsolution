@@ -30,7 +30,6 @@ use FilamentTiptapEditor\Enums\TiptapOutput;
 use FilamentTiptapEditor\TiptapEditor;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-use Livewire\Component;
 
 class PostResource extends Resource
 {
@@ -74,7 +73,7 @@ class PostResource extends Resource
                         ->icon('heroicon-o-sparkles')
                         ->color('primary')
                         ->modalHeading('Generator Draf Artikel SEO & AdSense')
-                        ->modalDescription('Pilih mode Otomatis (Smart Load Balance) atau pilih API AI tertentu. Hasil artikel & gambar akan masuk sebagai Draft agar dapat Anda sunting sebelum dipublikasikan.')
+                        ->modalDescription('Pilih mode Otomatis (Smart Load Balance) atau pilih API AI tertentu. Hasil artikel & gambar akan langsung tersimpan sebagai Draft dan membuka halaman Edit agar pratinjau thumbnail tampil.')
                         ->modalSubmitActionLabel('Generate Draf Sekarang')
                         ->form([
                             Select::make('ai_setting_id')
@@ -112,7 +111,7 @@ class PostResource extends Resource
                                 ->default(true)
                                 ->helperText('Otomatis membuat gambar thumbnail 16:9 (1200x675px) dan menyisipkan ilustrasi di dalam isi artikel.'),
                         ])
-                        ->action(function (array $data, Component $livewire) {
+                        ->action(function (array $data) {
                             try {
                                 $settingId = ($data['ai_setting_id'] ?? 'auto') === 'auto'
                                     ? null
@@ -127,35 +126,36 @@ class PostResource extends Resource
                                     $withImages
                                 );
 
-                                $formState = array_merge($livewire->data ?? [], [
+                                // Buat slug unik otomatis agar tidak pernah gagal validasi duplikat
+                                $baseSlug = Str::slug($result['title']);
+                                $uniqueSlug = Post::where('slug', $baseSlug)->exists()
+                                    ? $baseSlug . '-' . strtolower(Str::random(4))
+                                    : $baseSlug;
+
+                                // Simpan langsung sebagai Draft ke database agar FileUpload merender pratinjau dari disk 'public'
+                                $post = Post::create([
                                     'author_id' => auth()->id(),
                                     'title' => $result['title'],
-                                    'slug' => Str::slug($result['title']),
+                                    'slug' => $uniqueSlug,
                                     'content' => $result['content'],
+                                    'featured_image' => $withImages ? ($result['featured_image'] ?? null) : null,
                                     'meta_title' => $result['title'],
                                     'meta_description' => $result['meta_description'],
                                     'meta_keywords' => $data['keywords'] ?? '',
                                     'status' => 'draft',
                                 ]);
 
-                                if ($withImages && ! empty($result['featured_image'])) {
-                                    $formState['featured_image'] = [
-                                        (string) Str::uuid() => $result['featured_image'],
-                                    ];
-                                }
-
-                                // Memaksa seluruh form Filament (termasuk FileUpload FilePond) melakukan re-hydrate state
-                                $livewire->form->fill($formState);
-
-                                $imageInfo = ($withImages && ! empty($result['featured_image']))
-                                    ? " (Gambar tersimpan: {$result['featured_image']})"
-                                    : ' (Catatan: Gambar otomatis tidak tersedia saat ini, Anda dapat mengunggah thumbnail manual)';
+                                $imageInfo = ! empty($post->featured_image)
+                                    ? ' beserta gambar thumbnail & ilustrasi'
+                                    : ' (gambar eksternal sedang sibuk, silakan unggah thumbnail manual)';
 
                                 Notification::make()
-                                    ->title('Draf Artikel Berhasil Dibuat!')
-                                    ->body("Dihasilkan oleh {$result['used_provider']} ({$result['used_host']}) menggunakan model {$result['used_model']}{$imageInfo}.")
+                                    ->title('Draf Artikel Berhasil Disimpan!')
+                                    ->body("Dihasilkan{$imageInfo} oleh {$result['used_provider']} ({$result['used_host']}) menggunakan model {$result['used_model']}.")
                                     ->success()
                                     ->send();
+
+                                return redirect()->to(static::getUrl('edit', ['record' => $post]));
                             } catch (Exception $e) {
                                 Notification::make()
                                     ->title('Gagal Membuat Draf AI')
