@@ -508,7 +508,11 @@ PROMPT;
             if ($response->successful() && str_starts_with($contentType, 'image/') && strlen($response->body()) > 2048) {
                 $ext = str_contains($contentType, 'png') ? 'png' : (str_contains($contentType, 'webp') ? 'webp' : 'jpg');
                 $filename = $directory . '/' . Str::uuid() . '.' . $ext;
-                Storage::disk('public')->put($filename, $response->body());
+
+                // Sematkan watermark nama domain otomatis sebelum disimpan ke storage
+                $watermarkedBinary = $this->applyDomainWatermark($response->body(), $ext);
+
+                Storage::disk('public')->put($filename, $watermarkedBinary);
 
                 return $filename;
             }
@@ -523,6 +527,68 @@ PROMPT;
         }
 
         return null;
+    }
+
+    /**
+     * Menambahkan badge watermark nama domain (contoh: alfatihsolution.com) di pojok kanan bawah gambar
+     * menggunakan ekstensi GD bawaan PHP (aman untuk shared hosting cPanel).
+     */
+    protected function applyDomainWatermark(string $imageBinary, string $ext = 'jpg'): string
+    {
+        if (! function_exists('imagecreatefromstring') || ! function_exists('imagecreatetruecolor')) {
+            return $imageBinary;
+        }
+
+        $image = @imagecreatefromstring($imageBinary);
+        if (! $image) {
+            return $imageBinary;
+        }
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+
+        // Ambil nama domain otomatis dari APP_URL (contoh: alfatihsolution.com)
+        $domain = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'alfatihsolution.com';
+        $watermarkText = strtolower($domain);
+
+        // Gunakan font bawaan GD ukuran terbesar (5 = 9x15px per karakter)
+        $font = 5;
+        $charWidth = imagefontwidth($font);
+        $charHeight = imagefontheight($font);
+        $textWidth = $charWidth * strlen($watermarkText);
+
+        // Padding dan posisi badge di pojok kanan bawah
+        $padX = 14;
+        $padY = 8;
+        $margin = 16;
+
+        $boxWidth = $textWidth + ($padX * 2);
+        $boxHeight = $charHeight + ($padY * 2);
+
+        $x1 = max(0, $width - $boxWidth - $margin);
+        $y1 = max(0, $height - $boxHeight - $margin);
+        $x2 = min($width - 1, $x1 + $boxWidth);
+        $y2 = min($height - 1, $y1 + $boxHeight);
+
+        imagealphablending($image, true);
+        $bgColor = imagecolorallocatealpha($image, 15, 23, 42, 35); // Slate-900 semi-transparan
+        $accentBorder = imagecolorallocatealpha($image, 56, 189, 248, 20); // Garis aksen Cyan
+        $textColor = imagecolorallocate($image, 255, 255, 255); // Teks Putih bersih
+
+        imagefilledrectangle($image, $x1, $y1, $x2, $y2, $bgColor);
+        imagerectangle($image, $x1, $y1, $x2, $y2, $accentBorder);
+        imagestring($image, $font, $x1 + $padX, $y1 + $padY, $watermarkText, $textColor);
+
+        ob_start();
+        match ($ext) {
+            'png' => imagepng($image, null, 8),
+            'webp' => function_exists('imagewebp') ? imagewebp($image, null, 88) : imagejpeg($image, null, 88),
+            default => imagejpeg($image, null, 88),
+        };
+        $output = ob_get_clean();
+        imagedestroy($image);
+
+        return $output ?: $imageBinary;
     }
 
     protected function searchWikimediaFallbackImage(string $query): ?string
