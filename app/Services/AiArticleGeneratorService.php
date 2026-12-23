@@ -396,7 +396,7 @@ class AiArticleGeneratorService
             ->values();
 
         $result = $this->executeAcrossDynamicHosts($hosts,
-            'Balas singkat hanya dengan: Koneksi API AI Al-Fatih Solution aktif!'
+            'Balas singkat hanya dengan: Koneksi API AI Alfatih Solution aktif!'
         );
 
         return trim($result['text']) . " (Host: {$result['used_host']} - Model: {$result['used_model']})";
@@ -411,7 +411,7 @@ class AiArticleGeneratorService
         }
 
         $prompt = <<<PROMPT
-Anda adalah Senior Technical Writer & SEO Specialist untuk "Al-Fatih Solution" (Software House, Modul Ajar Kurikulum Merdeka, dan Layanan Servis IT).
+Anda adalah Senior Technical Writer & SEO Specialist untuk "Alfatih Solution" (Software House, Modul Ajar Kurikulum Merdeka, dan Layanan Servis IT).
 Buatkan draf artikel blog edukatif, mendalam, original, dan sesuai standar kualitas Google AdSense (E-E-A-T) dalam Bahasa Indonesia yang natural.
 
 Topik Utama: {$topic}
