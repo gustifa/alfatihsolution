@@ -9,6 +9,7 @@ use App\Services\AdsenseHumanizerService;
 use App\Services\AdsenseLegalPageGeneratorService;
 use App\Services\AiArticleGeneratorService;
 use App\Services\InternalLinkSuggesterService;
+use App\Services\PostImageGeneratorService;
 use Exception;
 use Filament\Forms\Components\Actions;
 use Filament\Forms\Components\Actions\Action;
@@ -71,7 +72,7 @@ class PostResource extends Resource
                 Hidden::make('author_id')
                     ->default(fn () => auth()->id()),
 
-                // Baris Aksi AI, AdSense & Preview (4 Service Independen + Modal Preview)
+                // Baris Aksi AI, Gambar, AdSense & Preview
                 Actions::make([
                     Action::make('generate_ai_draft')
                         ->label('✨ Buat Draf Artikel AI')
@@ -162,6 +163,102 @@ class PostResource extends Resource
                             } catch (Exception $e) {
                                 Notification::make()
                                     ->title('Gagal Membuat Draf AI')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
+
+                    Action::make('generate_images_from_content')
+                        ->label('🖼️ Buat Gambar dari Konten')
+                        ->icon('heroicon-o-photo')
+                        ->color('info')
+                        ->modalHeading('Generate Thumbnail & Ilustrasi dari Konten Manual')
+                        ->modalDescription('Membuat thumbnail jika masih kosong dan menyisipkan ilustrasi otomatis pada heading artikel yang belum memiliki gambar.')
+                        ->modalSubmitActionLabel('Generate Gambar')
+                        ->modalSubmitAction(fn ($action) => $action->color('info')->label('Generate Gambar'))
+                        ->form([
+                            Toggle::make('force_thumbnail')
+                                ->label('Timpa thumbnail yang sudah ada')
+                                ->default(false),
+
+                            Select::make('max_inline_images')
+                                ->label('Maksimal ilustrasi di dalam artikel')
+                                ->options([
+                                    0 => '0 (Hanya thumbnail)',
+                                    1 => '1 gambar',
+                                    2 => '2 gambar',
+                                    3 => '3 gambar',
+                                ])
+                                ->default(2)
+                                ->required(),
+                        ])
+                        ->action(function (array $data, Get $get, Set $set, ?Post $record) {
+                            try {
+                                $title = trim((string) ($get('title') ?: $record?->title));
+                                if ($title === '') {
+                                    throw new Exception('Isi judul artikel terlebih dahulu sebelum membuat gambar.');
+                                }
+
+                                $htmlContent = static::extractEditorHtml($get('content'), $record);
+                                $currentThumb = static::resolveFeaturedImagePreview($get('featured_image'), $record);
+
+                                $targetPost = $record ?? new Post([
+                                    'title' => $title,
+                                    'slug' => Str::slug($title) ?: 'artikel-' . Str::random(5),
+                                    'content' => $htmlContent,
+                                    'featured_image' => $currentThumb,
+                                ]);
+
+                                $targetPost->title = $title;
+                                $targetPost->slug = $targetPost->slug ?: (Str::slug($title) ?: 'artikel-' . Str::random(5));
+                                $targetPost->content = $htmlContent;
+                                if ($currentThumb) {
+                                    $targetPost->featured_image = $currentThumb;
+                                }
+
+                                $result = app(PostImageGeneratorService::class)->generateForDraft(
+                                    $targetPost,
+                                    (bool) ($data['force_thumbnail'] ?? false),
+                                    (int) ($data['max_inline_images'] ?? 2)
+                                );
+
+                                if (! empty($result['featured_image'])) {
+                                    $thumbPath = is_array($result['featured_image'])
+                                        ? $result['featured_image']
+                                        : [(string) Str::uuid() => $result['featured_image']];
+
+                                    $set('featured_image', $thumbPath);
+                                }
+
+                                if (array_key_exists('content', $result) && $result['content'] !== null) {
+                                    $set('content', $result['content']);
+                                }
+
+                                $createdCount = count($result['created_paths'] ?? []);
+
+                                if ($createdCount === 0) {
+                                    $errorDetail = ! empty($result['errors'])
+                                        ? ' Detail: ' . implode(' | ', array_slice($result['errors'], 0, 2))
+                                        : ' Thumbnail/ilustrasi mungkin sudah ada atau layanan gambar sedang tidak tersedia.';
+
+                                    Notification::make()
+                                        ->title('Tidak Ada Gambar Baru Dibuat')
+                                        ->body('Klik Save Changes jika ada perubahan.' . $errorDetail)
+                                        ->warning()
+                                        ->send();
+
+                                    return;
+                                }
+
+                                Notification::make()
+                                    ->title("{$createdCount} Gambar Berhasil Dibuat!")
+                                    ->body('Thumbnail & ilustrasi sudah diisikan ke form. Klik Simpan / Save Changes untuk menyimpan ke database.')
+                                    ->success()
+                                    ->send();
+                            } catch (Exception $e) {
+                                Notification::make()
+                                    ->title('Gagal Membuat Gambar')
                                     ->body($e->getMessage())
                                     ->danger()
                                     ->send();
