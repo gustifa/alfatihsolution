@@ -25,15 +25,16 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        // Otomatis hubungkan storage/app/public ke public_html/storage (untuk struktur cPanel)
+        // Deteksi otomatis Document Root domain yang sedang mengakses (aman untuk hosting multi-website)
         $targetStorage = storage_path('app/public');
-        $publicHtmlStorage = base_path('../public_html/storage');
+        $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? public_path();
+        $activeStorageLink = rtrim($documentRoot, '/') . '/storage';
 
-        if (is_dir(base_path('../public_html')) && ! file_exists($publicHtmlStorage) && ! is_link($publicHtmlStorage)) {
-            @symlink($targetStorage, $publicHtmlStorage);
+        if (is_dir($documentRoot) && ! file_exists($activeStorageLink) && ! is_link($activeStorageLink)) {
+            @symlink($targetStorage, $activeStorageLink);
         }
 
-        // Otomatis hubungkan juga ke folder public/storage standar Laravel jika belum ada
+        // Cadangan untuk folder public/storage di dalam direktori proyek Laravel
         $defaultPublicStorage = public_path('storage');
         if (is_dir(public_path()) && ! file_exists($defaultPublicStorage) && ! is_link($defaultPublicStorage)) {
             @symlink($targetStorage, $defaultPublicStorage);
