@@ -34,6 +34,7 @@ use FilamentTiptapEditor\Enums\TiptapOutput;
 use FilamentTiptapEditor\TiptapEditor;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class PostResource extends Resource
 {
@@ -70,7 +71,7 @@ class PostResource extends Resource
                 Hidden::make('author_id')
                     ->default(fn () => auth()->id()),
 
-                // Baris Aksi AI & AdSense (4 Service Independen Terpisah)
+                // Baris Aksi AI, AdSense & Preview (4 Service Independen + Modal Preview)
                 Actions::make([
                     Action::make('generate_ai_draft')
                         ->label('✨ Buat Draf Artikel AI')
@@ -279,6 +280,29 @@ class PostResource extends Resource
                                 ->success()
                                 ->send();
                         }),
+
+                    Action::make('preview_draft_form')
+                        ->label('👁️ Preview Draf')
+                        ->icon('heroicon-o-eye')
+                        ->color('warning')
+                        ->modalHeading(fn (Get $get): string => (string) ($get('title') ?: 'Preview Artikel'))
+                        ->modalWidth('4xl')
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel('Tutup')
+                        ->modalContent(function (Get $get, ?Post $record) {
+                            $htmlContent = static::extractEditorHtml($get('content'), $record);
+                            $featuredImage = static::resolveFeaturedImagePreview($get('featured_image'), $record);
+
+                            return view('filament.posts.preview-modal', [
+                                'title' => (string) ($get('title') ?: 'Tanpa Judul'),
+                                'status' => (string) ($get('status') ?: 'draft'),
+                                'category' => $record?->category?->name,
+                                'date' => now()->format('d M Y H:i'),
+                                'featuredImage' => $featuredImage,
+                                'metaDescription' => (string) ($get('meta_description') ?? ''),
+                                'content' => $htmlContent,
+                            ]);
+                        }),
                 ])->columnSpanFull(),
 
                 Grid::make(3)->schema([
@@ -318,6 +342,12 @@ class PostResource extends Resource
                                     ])
                                     ->default('draft')
                                     ->native(false)
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, Get $get, Set $set) {
+                                        if ($state === 'published' && blank($get('published_at'))) {
+                                            $set('published_at', now());
+                                        }
+                                    })
                                     ->required(),
 
                                 DateTimePicker::make('published_at')
@@ -403,6 +433,29 @@ class PostResource extends Resource
         return (string) $rawContent;
     }
 
+    /**
+     * Menentukan URL/path preview gambar utama secara aman untuk modal Filament.
+     */
+    protected static function resolveFeaturedImagePreview(mixed $featuredImage, ?Post $record = null): ?string
+    {
+        if (is_array($featuredImage)) {
+            $first = reset($featuredImage);
+            if ($first instanceof TemporaryUploadedFile) {
+                return $first->temporaryUrl();
+            }
+
+            return is_string($first) && $first !== '' ? $first : $record?->featured_image;
+        }
+
+        if ($featuredImage instanceof TemporaryUploadedFile) {
+            return $featuredImage->temporaryUrl();
+        }
+
+        return is_string($featuredImage) && $featuredImage !== ''
+            ? $featuredImage
+            : $record?->featured_image;
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -440,7 +493,9 @@ class PostResource extends Resource
 
                 TextColumn::make('published_at')
                     ->label('Terbit')
+                    ->state(fn (Post $record) => $record->published_at ?? ($record->status === 'published' ? $record->created_at : null))
                     ->dateTime('d M Y')
+                    ->placeholder('Belum dijadwalkan')
                     ->sortable(),
 
                 TextColumn::make('tags.name')
@@ -461,9 +516,43 @@ class PostResource extends Resource
                     ->relationship('category', 'name'),
             ])
             ->actions([
+                Tables\Actions\Action::make('toggle_publish')
+                    ->label(fn (Post $record): string => $record->status === 'published' ? 'Jadikan Draft' : 'Publish')
+                    ->icon(fn (Post $record): string => $record->status === 'published' ? 'heroicon-o-arrow-uturn-left' : 'heroicon-o-check-circle')
+                    ->color(fn (Post $record): string => $record->status === 'published' ? 'warning' : 'success')
+                    ->requiresConfirmation()
+                    ->action(function (Post $record) {
+                        $isPublishing = $record->status !== 'published';
+                        $record->update([
+                            'status' => $isPublishing ? 'published' : 'draft',
+                            'published_at' => $isPublishing ? ($record->published_at ?? now()) : $record->published_at,
+                        ]);
+
+                        Notification::make()
+                            ->title($isPublishing ? 'Artikel Dipublikasikan' : 'Artikel Dikembalikan ke Draft')
+                            ->success()
+                            ->send();
+                    }),
+                Tables\Actions\Action::make('preview_modal')
+                    ->label('Preview')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->modalHeading(fn (Post $record): string => $record->title)
+                    ->modalWidth('4xl')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->modalContent(fn (Post $record) => view('filament.posts.preview-modal', [
+                        'title' => $record->title,
+                        'status' => $record->status,
+                        'category' => $record->category?->name,
+                        'date' => optional($record->published_at ?? $record->created_at)->format('d M Y H:i'),
+                        'featuredImage' => $record->featured_image,
+                        'metaDescription' => $record->meta_description,
+                        'content' => $record->content,
+                    ])),
                 Tables\Actions\Action::make('preview')
                     ->label('Lihat')
-                    ->icon('heroicon-o-eye')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('info')
                     ->url(fn (Post $record): string => url('/berita/' . $record->slug))
                     ->openUrlInNewTab()
