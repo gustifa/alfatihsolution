@@ -222,6 +222,8 @@ Route::get('/admin/service-tickets/{record}/print', function ($record) {
 })->name('service-tickets.print')->middleware(['auth']);
 
 Route::middleware(['auth', 'throttle:30,1'])->group(function () {
-    Route::post('/berita/{post:slug}/like', [PostLikeController::class, 'toggle'])
+    Route::post('/berita/{post:slug}/like', [\App\Http\Controllers\PostLikeController::class, 'toggle'])
         ->name('posts.like.toggle');
+    Route::post('/berita/{post:slug}/bookmark', [\App\Http\Controllers\PostBookmarkController::class, 'toggle'])
+        ->name('posts.bookmark.toggle');
 });
