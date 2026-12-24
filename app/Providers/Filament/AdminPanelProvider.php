@@ -119,26 +119,44 @@ class AdminPanelProvider extends PanelProvider
             ->plugins([
                 FilamentShieldPlugin::make(),
             ])
-            // 1. Topbar Atas: Badge Versi, Identitas Perusahaan & Tombol Cepat
+            // 1. Topbar Atas: Badge Peran/Versi, Identitas Perusahaan & Tombol Cepat
             ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
                 fn (): string => Blade::render('
                     @php
                         $company = \App\Models\CompanyProfile::first();
+                        $user = auth()->user();
+                        $isAdmin = false;
+
+                        if ($user && method_exists($user, "hasAnyRole")) {
+                            try {
+                                $isAdmin = $user->hasAnyRole(["super_admin", "admin"]);
+                            } catch (\Throwable) {
+                                $isAdmin = false;
+                            }
+                        }
                     @endphp
                     <div class="hidden lg:flex items-center gap-3 mr-2">
-                        <span style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;"
-                              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                            <span style="background:#4f46e5;" class="w-1.5 h-1.5 rounded-full"></span>
-                            AFS v2.0 • Production
-                        </span>
+                        @if($isAdmin)
+                            <span style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;"
+                                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
+                                <span style="background:#4f46e5;" class="w-1.5 h-1.5 rounded-full"></span>
+                                AFS v2.0 • Production
+                            </span>
+                        @else
+                            <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;"
+                                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
+                                <span style="background:#10b981;" class="w-1.5 h-1.5 rounded-full"></span>
+                                Portal Klien
+                            </span>
+                        @endif
 
                         <div class="text-left leading-tight border-l border-slate-200 pl-3">
                             <div class="text-xs font-bold text-slate-800">
                                 {{ $company->nama_perusahaan ?? "Al-Fatih Solution" }}
                             </div>
                             <div class="text-[10px] text-slate-500">
-                                {{ $company->slogan ?? "Software House & IT Solution" }}
+                                {{ $isAdmin ? ($company->slogan ?? "Software House & IT Solution") : "Area Anggota & Layanan" }}
                             </div>
                         </div>
 
