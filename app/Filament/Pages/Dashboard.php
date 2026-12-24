@@ -20,8 +20,8 @@ class Dashboard extends BaseDashboard
     {
         if ($this->isAdmin()) {
             return [
-                WelcomeBannerWidget::class,
-                AdminStatsOverview::class,
+                // WelcomeBannerWidget::class,
+                // AdminStatsOverview::class,
                 // EngagementStatsOverview::class,
                 // TopEngagedPostsTable::class,
             ];
