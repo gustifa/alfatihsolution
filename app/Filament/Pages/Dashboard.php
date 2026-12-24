@@ -22,13 +22,10 @@ class Dashboard extends BaseDashboard
             return [
                 WelcomeBannerWidget::class,
                 AdminStatsOverview::class,
-                EngagementStatsOverview::class,
-                TopEngagedPostsTable::class,
             ];
         }
 
         return [
-            // ClientWelcomeWidget::class,
         ];
     }
 
