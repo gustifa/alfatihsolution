@@ -18,8 +18,6 @@ use App\Filament\Resources\Shield\CustomRoleResource;
 use App\Filament\Resources\TestimonialResource;
 use App\Filament\Resources\UserResource;
 use App\Filament\Widgets\AdminStatsOverview;
-use App\Filament\Widgets\EngagementStatsOverview;
-use App\Filament\Widgets\TopEngagedPostsTable;
 use App\Filament\Widgets\WelcomeBannerWidget;
 use App\Models\CompanyProfile;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
