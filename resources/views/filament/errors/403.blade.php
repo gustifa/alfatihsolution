@@ -1,22 +1,53 @@
-<x-filament-panels::page>
-    <div class="rounded-xl border border-danger-500/30 bg-white p-6 dark:bg-gray-900 space-y-4">
-        <div class="flex items-center gap-3">
-            <span class="rounded-lg bg-danger-500/10 px-3 py-1 text-sm font-bold text-danger-600 dark:text-danger-400">
-                403 FORBIDDEN
-            </span>
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                Anda tidak memiliki izin untuk mengakses halaman atau aksi ini.
-            </h2>
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ $status ?? 403 }} Forbidden - Alfatih Solution</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gray-950 text-gray-100 flex items-center justify-center p-6">
+    <div class="w-full max-w-xl rounded-2xl border border-red-500/30 bg-gray-900 p-8 shadow-xl space-y-5">
+        <div class="inline-flex items-center rounded-lg bg-red-500/15 px-3 py-1 text-sm font-bold text-red-400">
+            {{ $status ?? 403 }} FORBIDDEN
         </div>
 
-        <p class="text-sm text-gray-600 dark:text-gray-400">
-            Jika Anda yakin seharusnya punya akses (misalnya setelah update role atau Filament Shield), minta admin menyinkronkan permission atau reset cache.
+        <h1 class="text-2xl font-semibold text-white">
+            Akses Ditolak
+        </h1>
+
+        <p class="text-sm text-gray-300 leading-relaxed">
+            {{ $message ?? 'Anda tidak memiliki izin untuk mengakses halaman atau aksi ini.' }}
         </p>
 
-        @if ($requestedUrl !== '')
-            <div class="rounded-lg bg-gray-100 px-3 py-2 font-mono text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300 break-all">
-                URL: {{ $requestedUrl }}
+        @if (!empty($requestedUrl))
+            <div class="rounded-lg bg-gray-950 border border-gray-800 px-3 py-2 font-mono text-xs text-gray-400 break-all">
+                {{ $requestedUrl }}
             </div>
         @endif
+
+        @if (!empty($canResetCache))
+            <p class="text-xs text-amber-300/90">
+                Tip Super Admin: jika permission baru saja diubah, jalankan reset permission cache lewat Server Tools atau CLI/SSH.
+            </p>
+        @endif
+
+        <div class="flex flex-wrap gap-3 pt-2">
+            <a
+                href="{{ $panelUrl ?? url('/admin') }}"
+                class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-gray-950 hover:bg-amber-400 transition"
+            >
+                Kembali ke Admin
+            </a>
+            <button
+                type="button"
+                onclick="window.history.length > 1 ? history.back() : (window.location.href = '{{ $panelUrl ?? url('/admin') }}')"
+                class="rounded-lg border border-gray-700 px-4 py-2 text-sm font-medium text-gray-200 hover:bg-gray-800 transition"
+            >
+                Kembali
+            </button>
+        </div>
     </div>
-</x-filament-panels::page>
+</body>
+</html>
