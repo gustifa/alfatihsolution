@@ -105,8 +105,7 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 WelcomeBannerWidget::class,
                 AdminStatsOverview::class,
-                EngagementStatsOverview::class,
-                TopEngagedPostsTable::class,
+
             ])
             ->middleware([
                 EncryptCookies::class,

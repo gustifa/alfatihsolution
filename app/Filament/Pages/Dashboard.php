@@ -5,6 +5,8 @@ namespace App\Filament\Pages;
 use App\Filament\Widgets\AdminStatsOverview;
 use App\Filament\Widgets\ClientWelcomeWidget;
 use App\Filament\Widgets\WelcomeBannerWidget;
+use App\Filament\Widgets\EngagementStatsOverview;
+use App\Filament\Widgets\TopEngagedPostsTable;
 use Filament\Pages\Dashboard as BaseDashboard;
 
 class Dashboard extends BaseDashboard
@@ -20,6 +22,8 @@ class Dashboard extends BaseDashboard
             return [
                 WelcomeBannerWidget::class,
                 AdminStatsOverview::class,
+                EngagementStatsOverview::class,
+                TopEngagedPostsTable::class,
             ];
         }
 
