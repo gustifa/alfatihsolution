@@ -17,8 +17,8 @@ use App\Filament\Resources\ServiceTicketResource;
 use App\Filament\Resources\Shield\CustomRoleResource;
 use App\Filament\Resources\TestimonialResource;
 use App\Filament\Resources\UserResource;
-use App\Filament\Widgets\AdminStatsOverview;
-use App\Filament\Widgets\WelcomeBannerWidget;
+// use App\Filament\Widgets\AdminStatsOverview;
+// use App\Filament\Widgets\WelcomeBannerWidget;
 use App\Models\CompanyProfile;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\Authenticate;
@@ -101,8 +101,8 @@ class AdminPanelProvider extends PanelProvider
                 ServerTools::class,
             ])
             ->widgets([
-                WelcomeBannerWidget::class,
-                AdminStatsOverview::class,
+                // WelcomeBannerWidget::class,
+                // AdminStatsOverview::class,
 
             ])
             ->middleware([
