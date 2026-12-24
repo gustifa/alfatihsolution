@@ -40,6 +40,7 @@
             >
                 Kembali ke Admin
             </a>
+
             <button
                 type="button"
                 onclick="window.history.length > 1 ? history.back() : (window.location.href = '{{ $panelUrl ?? url('/admin') }}')"
@@ -47,6 +48,20 @@
             >
                 Kembali
             </button>
+
+            <a
+                href="{{ $homeUrl ?? url('/') }}"
+                class="rounded-lg border border-gray-700 px-4 py-2 text-sm font-medium text-gray-200 hover:bg-gray-800 transition"
+            >
+                Home
+            </a>
+
+            <a
+                href="{{ $tutorialUrl ?? url('/tutorial') }}"
+                class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm font-medium text-sky-300 hover:bg-sky-500/20 transition"
+            >
+                Tutorial
+            </a>
         </div>
     </div>
 </body>
