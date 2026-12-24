@@ -12,10 +12,11 @@ class TrackOnlineUser
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check()) {
-            // Set status online selama 5 menit setiap kali pengguna melakukan aktivitas
-            $expiresAt = now()->addMinutes(5);
-            Cache::put('user-is-online-' . Auth::id(), true, $expiresAt);
+        if (Auth::check() && ! $request->header('X-Livewire')) {
+            $key = 'user-is-online-' . Auth::id();
+            if (! Cache::has($key)) {
+                Cache::put($key, true, now()->addMinutes(5));
+            }
         }
 
         return $next($request);

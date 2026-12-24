@@ -6,6 +6,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -29,6 +30,21 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
+        // Handler 419 (TokenMismatchException) untuk Livewire / AJAX / Web
+        $exceptions->render(function (TokenMismatchException $e, Request $request) {
+            if ($request->expectsJson() || $request->is('api/*') || $request->header('X-Livewire')) {
+                return response()->json([
+                    'message' => 'Sesi kedaluwarsa (419). Silakan muat ulang halaman.',
+                ], 419);
+            }
+
+            $cleanPath = ltrim($request->path(), '/');
+            $isAdmin = $cleanPath === 'admin' || str_starts_with($cleanPath, 'admin/');
+
+            return redirect()->guest($isAdmin ? url('/admin/login') : url('/'))
+                ->with('warning', 'Sesi Anda telah berakhir. Silakan login kembali.');
+        });
+
         // Normalkan AuthorizationException menjadi AccessDeniedHttpException (403)
         $exceptions->map(function (AuthorizationException $e) {
             return new AccessDeniedHttpException($e->getMessage() ?: 'Akses ditolak.', $e);
@@ -51,7 +67,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 if ($user && method_exists($user, 'hasRole')) {
                     try {
                         $canResetCache = $user->hasRole('super_admin');
-                    } catch (\Throwable) {
+                    } catch (Throwable) {
                         $canResetCache = false;
                     }
                 }
