@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -33,8 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             return new AccessDeniedHttpException($e->getMessage() ?: 'Akses ditolak.', $e);
         });
 
-        // Handler global untuk semua 403 Forbidden
-        $exceptions->render(function (AccessDeniedHttpException $e, Request $request) {
+        $renderForbidden = function (Throwable $e, Request $request) {
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'message' => $e->getMessage() ?: 'Akses ditolak (403).',
@@ -78,6 +78,20 @@ return Application::configure(basePath: dirname(__DIR__))
                     'robots' => 'noindex, nofollow',
                 ],
             ])->toResponse($request)->setStatusCode(403);
+        };
+
+        // Handler global untuk AccessDeniedHttpException (403)
+        $exceptions->render(function (AccessDeniedHttpException $e, Request $request) use ($renderForbidden) {
+            return $renderForbidden($e, $request);
+        });
+
+        // Handler global untuk HttpException berstatus 403 (mis. abort(403))
+        $exceptions->render(function (HttpException $e, Request $request) use ($renderForbidden) {
+            if ($e->getStatusCode() !== 403) {
+                return null;
+            }
+
+            return $renderForbidden($e, $request);
         });
 
         // Handler 404 yang sudah ada
