@@ -1,11 +1,13 @@
 <?php
 
 use App\Models\Post;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -26,6 +28,59 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
+        // Normalkan AuthorizationException menjadi AccessDeniedHttpException (403)
+        $exceptions->map(function (AuthorizationException $e) {
+            return new AccessDeniedHttpException($e->getMessage() ?: 'Akses ditolak.', $e);
+        });
+
+        // Handler global untuk semua 403 Forbidden
+        $exceptions->render(function (AccessDeniedHttpException $e, Request $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'message' => $e->getMessage() ?: 'Akses ditolak (403).',
+                ], 403);
+            }
+
+            $cleanPath = ltrim($request->path(), '/');
+            $isAdmin = $cleanPath === 'admin' || str_starts_with($cleanPath, 'admin/');
+
+            if ($isAdmin) {
+                $user = $request->user();
+                $canResetCache = false;
+
+                if ($user && method_exists($user, 'hasRole')) {
+                    try {
+                        $canResetCache = $user->hasRole('super_admin');
+                    } catch (\Throwable) {
+                        $canResetCache = false;
+                    }
+                }
+
+                $html = view('filament.errors.403', [
+                    'status' => 403,
+                    'message' => $e->getMessage() ?: 'Anda tidak memiliki izin untuk mengakses halaman atau aksi ini.',
+                    'requestedPath' => '/' . $cleanPath,
+                    'requestedUrl' => $request->fullUrl(),
+                    'panelUrl' => url('/admin'),
+                    'canResetCache' => $canResetCache,
+                ])->render();
+
+                return response($html, 403);
+            }
+
+            return Inertia::render('Errors/Forbidden', [
+                'status' => 403,
+                'message' => $e->getMessage() ?: 'Anda tidak memiliki izin untuk mengakses halaman ini.',
+                'requestedPath' => '/' . $cleanPath,
+                'seo' => [
+                    'title' => 'Akses Ditolak (403) - Alfatih Solution',
+                    'description' => 'Anda tidak memiliki izin untuk mengakses halaman ini.',
+                    'robots' => 'noindex, nofollow',
+                ],
+            ])->toResponse($request)->setStatusCode(403);
+        });
+
+        // Handler 404 yang sudah ada
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
             if ($request->expectsJson() || $request->is('api/*')) {
                 return null;
