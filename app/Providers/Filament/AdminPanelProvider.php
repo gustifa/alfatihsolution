@@ -19,6 +19,8 @@ use App\Filament\Resources\TestimonialResource;
 use App\Filament\Resources\UserResource;
 use App\Filament\Widgets\AdminStatsOverview;
 use App\Filament\Widgets\WelcomeBannerWidget;
+use App\Filament\Widgets\EngagementStatsOverview;
+use App\Filament\Widgets\TopEngagedPostsTable;
 use App\Models\CompanyProfile;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\Authenticate;
@@ -103,6 +105,8 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 WelcomeBannerWidget::class,
                 AdminStatsOverview::class,
+                EngagementStatsOverview::class,
+                TopEngagedPostsTable::class,
 
             ])
             ->middleware([
