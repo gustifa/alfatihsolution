@@ -6,6 +6,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\ServerTools;
 use App\Filament\Pages\SystemLogs;
 use App\Filament\Resources\AiSettingResource;
+use App\Filament\Resources\CommentResource;
 use App\Filament\Resources\CompanyProfileResource;
 use App\Filament\Resources\ConsultationOrderResource;
 use App\Filament\Resources\PortfolioResource;
@@ -90,6 +91,7 @@ class AdminPanelProvider extends PanelProvider
                 PortfolioResource::class,
                 ProductResource::class,
                 PostResource::class,
+                CommentResource::class,
                 AiSettingResource::class,
                 UserResource::class,
             ])
