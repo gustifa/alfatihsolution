@@ -20,13 +20,13 @@ class ServerTools extends Page implements HasForms
 
     protected static ?string $navigationIcon = 'heroicon-o-command-line';
 
-    protected static ?string $navigationGroup = 'Sistem';
+    protected static ?string $navigationGroup = 'Pengguna & Hak Akses';
 
     protected static ?string $navigationLabel = 'Server Tools';
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $title = 'Server Tools (Artisan, NPM & File Cleaner)';
 
-    protected static ?int $navigationSort = 20;
 
     protected static string $view = 'filament.pages.server-tools';
 

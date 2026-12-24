@@ -1,0 +1,66 @@
+.fi-sidebar {
+    background-color: #ffffff !important;
+    border-right: 1px solid #e2e8f0 !important;
+}
+
+.fi-sidebar-header {
+    background-color: #ffffff !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+}
+
+.fi-topbar nav {
+    background-color: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    box-shadow: none !important;
+}
+
+/* Rapatkan jarak grup & item sidebar */
+.fi-sidebar-nav {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+}
+
+.fi-sidebar-nav-groups {
+    gap: 0.5rem !important;
+}
+
+.fi-sidebar-group {
+    gap: 0.1rem !important;
+}
+
+.fi-sidebar-group-btn {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+}
+
+.fi-sidebar-group-items {
+    gap: 0.05rem !important;
+    margin-top: 0.05rem !important;
+}
+
+.fi-sidebar-item a {
+    padding: 0.38rem 0.65rem !important;
+    border-radius: 0.75rem !important;
+    line-height: 1.25 !important;
+    transition: all 0.15s ease;
+}
+
+.fi-sidebar-item-label,
+.fi-sidebar-group-label {
+    font-size: 0.8rem !important;
+    line-height: 1.25 !important;
+}
+
+.fi-sidebar-item-active a {
+    background-color: #eef2ff !important;
+    color: #4338ca !important;
+    font-weight: 700 !important;
+}
+
+.fi-sidebar-item-active svg {
+    color: #4338ca !important;
+}
+
+.fi-main {
+    background-color: #f8fafc !important;
+}

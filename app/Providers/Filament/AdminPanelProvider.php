@@ -14,21 +14,22 @@ use App\Filament\Resources\PostResource;
 use App\Filament\Resources\ProductResource;
 use App\Filament\Resources\ServiceResource;
 use App\Filament\Resources\ServiceTicketResource;
-use App\Filament\Resources\Shield\CustomRoleResource;
 use App\Filament\Resources\TestimonialResource;
 use App\Filament\Resources\UserResource;
 use App\Filament\Widgets\AdminStatsOverview;
-use App\Filament\Widgets\WelcomeBannerWidget;
+use App\Filament\Widgets\ClientWelcomeWidget;
 use App\Filament\Widgets\EngagementStatsOverview;
 use App\Filament\Widgets\TopEngagedPostsTable;
-use App\Filament\Widgets\ClientWelcomeWidget;
+use App\Filament\Widgets\WelcomeBannerWidget;
 use App\Models\CompanyProfile;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use BezhanSalleh\FilamentShield\Resources\RoleResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -41,14 +42,12 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Spatie\Permission\Models\Role;
 
 class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        CustomRoleResource::navigationGroup('Pengguna & Hak Akses');
-        CustomRoleResource::navigationSort(2);
-
         return $panel
             ->default()
             ->id('admin')
@@ -67,6 +66,16 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Sistem')
                     ->icon('heroicon-o-cog-6-tooth')
                     ->collapsed(),
+            ])
+            ->navigationItems([
+                NavigationItem::make('Roles')
+                    ->icon('heroicon-o-shield-check')
+                    ->group('Pengguna & Hak Akses')
+                    ->sort(2)
+                    ->badge(fn (): ?string => (string) Role::count())
+                    ->url(fn (): string => RoleResource::getUrl('index'))
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.shield.roles.*'))
+                    ->visible(fn (): bool => RoleResource::canViewAny()),
             ])
             ->login(\App\Filament\Pages\Auth\AdminLogin::class)
             ->brandName(fn () => CompanyProfile::first()?->nama_perusahaan ?? 'Al-Fatih Solution')
@@ -109,7 +118,6 @@ class AdminPanelProvider extends PanelProvider
                 EngagementStatsOverview::class,
                 TopEngagedPostsTable::class,
                 ClientWelcomeWidget::class,
-
             ])
             ->middleware([
                 EncryptCookies::class,
@@ -223,18 +231,15 @@ class AdminPanelProvider extends PanelProvider
                     @endif
                 ')
             )
-            // 3. CSS Kustom untuk Mempercantik Sidebar, Topbar & Spacing
+            // 3. CSS Kustom Eksternal untuk Sidebar, Topbar & Spacing
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
-                fn (): string => '<style>
-                    .fi-sidebar { background-color: #ffffff !important; border-right: 1px solid #e2e8f0 !important; }
-                    .fi-sidebar-header { background-color: #ffffff !important; border-bottom: 1px solid #f1f5f9 !important; }
-                    .fi-topbar nav { background-color: #ffffff !important; border-bottom: 1px solid #e2e8f0 !important; box-shadow: none !important; }
-                    .fi-sidebar-item-active a { background-color: #eef2ff !important; color: #4338ca !important; font-weight: 700 !important; border-radius: 0.75rem !important; }
-                    .fi-sidebar-item-active svg { color: #4338ca !important; }
-                    .fi-sidebar-item a { border-radius: 0.75rem !important; transition: all 0.15s ease; }
-                    .fi-main { background-color: #f8fafc !important; }
-                </style>'
+                function (): string {
+                    $cssPath = public_path('css/filament-admin.css');
+                    $version = file_exists($cssPath) ? '?v=' . filemtime($cssPath) : '';
+
+                    return '<link rel="stylesheet" href="' . asset('css/filament-admin.css') . $version . '">';
+                }
             )
             // 4. SweetAlert2 Global Listener
             ->renderHook(

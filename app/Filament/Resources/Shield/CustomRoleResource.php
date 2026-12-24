@@ -7,6 +7,26 @@ use BezhanSalleh\FilamentShield\Resources\RoleResource as BaseRoleResource;
 
 class CustomRoleResource extends BaseRoleResource
 {
+    public static function getNavigationGroup(): ?string
+    {
+        return 'Pengguna & Hak Akses';
+    }
+
+    public static function getNavigationSort(): ?int
+    {
+        return 2;
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return 'Roles';
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return static::canViewAny();
+    }
+
     public static function getPages(): array
     {
         return [

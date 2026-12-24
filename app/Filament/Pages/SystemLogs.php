@@ -20,7 +20,8 @@ class SystemLogs extends Page implements HasForms
 
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
 
-    protected static ?string $navigationGroup = 'Sistem & Keamanan';
+    protected static ?string $navigationGroup = 'Pengguna & Hak Akses';
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $navigationLabel = 'System Logs';
 
