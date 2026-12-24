@@ -122,58 +122,52 @@ class AdminPanelProvider extends PanelProvider
             // 1. Topbar Atas: Badge Peran/Versi, Identitas Perusahaan & Tombol Cepat
             ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
-                fn (): string => Blade::render('
-                    @php
-                        $company = \App\Models\CompanyProfile::first();
-                        $user = auth()->user();
-                        $isAdmin = false;
+                function (): string {
+                    $isAdmin = $this->isAdminUser();
 
-                        if ($user && method_exists($user, "hasAnyRole")) {
-                            try {
-                                $isAdmin = $user->hasAnyRole(["super_admin", "admin"]);
-                            } catch (\Throwable) {
-                                $isAdmin = false;
-                            }
-                        }
-                    @endphp
-                    <div class="hidden lg:flex items-center gap-3 mr-2">
-                        @if($isAdmin)
-                            <span style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;"
-                                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                                <span style="background:#4f46e5;" class="w-1.5 h-1.5 rounded-full"></span>
-                                AFS v2.0 • Production
-                            </span>
-                        @else
-                            <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;"
-                                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                                <span style="background:#10b981;" class="w-1.5 h-1.5 rounded-full"></span>
-                                Portal Klien
-                            </span>
-                        @endif
+                    return Blade::render('
+                        <div class="hidden lg:flex items-center gap-3 mr-2">
+                            @if($isAdmin)
+                                <span style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;"
+                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
+                                    <span style="background:#4f46e5;" class="w-1.5 h-1.5 rounded-full"></span>
+                                    AFS v2.0 • Production
+                                </span>
+                            @else
+                                <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;"
+                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
+                                    <span style="background:#10b981;" class="w-1.5 h-1.5 rounded-full"></span>
+                                    Portal Klien
+                                </span>
+                            @endif
 
-                        <div class="text-left leading-tight border-l border-slate-200 pl-3">
-                            <div class="text-xs font-bold text-slate-800">
-                                {{ $company->nama_perusahaan ?? "Al-Fatih Solution" }}
+                            <div class="text-left leading-tight border-l border-slate-200 pl-3">
+                                <div class="text-xs font-bold text-slate-800">
+                                    {{ $company?->nama_perusahaan ?? "Al-Fatih Solution" }}
+                                </div>
+                                <div class="text-[10px] text-slate-500">
+                                    {{ $isAdmin ? ($company?->slogan ?? "Software House & IT Solution") : "Area Anggota & Layanan" }}
+                                </div>
                             </div>
-                            <div class="text-[10px] text-slate-500">
-                                {{ $isAdmin ? ($company->slogan ?? "Software House & IT Solution") : "Area Anggota & Layanan" }}
+
+                            <div class="flex items-center gap-2 ml-2 pl-3 border-l border-slate-200">
+                                <a href="{{ url("/") }}" target="_blank"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
+                                    <x-heroicon-o-globe-alt class="w-4 h-4 text-indigo-600" />
+                                    <span>Lihat Website</span>
+                                </a>
+                                <a href="{{ url("/berita") }}" target="_blank"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
+                                    <x-heroicon-o-newspaper class="w-4 h-4 text-blue-600" />
+                                    <span>Blog Publik</span>
+                                </a>
                             </div>
                         </div>
-
-                        <div class="flex items-center gap-2 ml-2 pl-3 border-l border-slate-200">
-                            <a href="{{ url("/") }}" target="_blank"
-                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
-                                <x-heroicon-o-globe-alt class="w-4 h-4 text-indigo-600" />
-                                <span>Lihat Website</span>
-                            </a>
-                            <a href="{{ url("/berita") }}" target="_blank"
-                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
-                                <x-heroicon-o-newspaper class="w-4 h-4 text-blue-600" />
-                                <span>Blog Publik</span>
-                            </a>
-                        </div>
-                    </div>
-                ')
+                    ', [
+                        'company' => CompanyProfile::first(),
+                        'isAdmin' => $isAdmin,
+                    ]);
+                }
             )
             // 2. Footer Sidebar: Otomatis Menyesuaikan saat Sidebar Terbuka maupun Terlipat (Collapsed)
             ->renderHook(
@@ -255,5 +249,20 @@ class AdminPanelProvider extends PanelProvider
                     </script>
                 ')
             );
+    }
+
+    private function isAdminUser(): bool
+    {
+        $user = auth()->user();
+
+        if (! $user || ! method_exists($user, 'hasAnyRole')) {
+            return false;
+        }
+
+        try {
+            return $user->hasAnyRole(['super_admin', 'admin']);
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }

@@ -53,4 +53,19 @@ class AdminStatsOverview extends BaseWidget
                 ->color('success'),
         ];
     }
+
+    public static function canView(): bool
+    {
+        $user = auth()->user();
+
+        if (! $user || ! method_exists($user, 'hasAnyRole')) {
+            return false;
+        }
+
+        try {
+            return $user->hasAnyRole(['super_admin', 'admin']);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
 }
