@@ -7,6 +7,7 @@ use App\Models\User;
 use Filament\Forms;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -74,6 +75,11 @@ class UserResource extends Resource
                             ->preload()
                             ->searchable()
                             ->label('Hak Akses (Role)'),
+
+                        Toggle::make('is_active')
+                            ->label('Akun Aktif')
+                            ->default(true)
+                            ->helperText('Nonaktifkan untuk memblokir akses login dan panel admin.'),
                     ])->columns(2),
             ]);
     }
@@ -98,8 +104,15 @@ class UserResource extends Resource
                     ->color('indigo')
                     ->label('Role'),
 
+                IconColumn::make('is_active')
+                    ->label('Aktif')
+                    ->boolean()
+                    ->sortable()
+                    ->alignCenter()
+                    ->toggleable(),
+
                 IconColumn::make('is_online')
-                    ->label('Status')
+                    ->label('Online')
                     ->boolean()
                     ->alignCenter()
                     ->getStateUsing(fn ($record) => method_exists($record, 'isOnline') ? $record->isOnline() : false)
@@ -107,11 +120,23 @@ class UserResource extends Resource
                     ->falseIcon('heroicon-o-signal-slash')
                     ->trueColor('success')
                     ->falseColor('gray'),
+
+                TextColumn::make('last_seen_at')
+                    ->label('Terakhir Dilihat')
+                    ->since()
+                    ->sortable()
+                    ->placeholder('Belum pernah')
+                    ->toggleable(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('roles')
                     ->label('Filter Role')
                     ->relationship('roles', 'name'),
+
+                Tables\Filters\TernaryFilter::make('is_active')
+                    ->label('Status Akun')
+                    ->trueLabel('Aktif')
+                    ->falseLabel('Nonaktif'),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

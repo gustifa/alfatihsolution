@@ -28,6 +28,20 @@ class PostCommentController extends Controller
             return back()->withErrors(['body' => 'Komentar minimal 5 karakter.']);
         }
 
+        $user = $request->user();
+
+        // Cegah komentar identik berulang dalam 2 menit terakhir
+        $isDuplicate = Comment::query()
+            ->where('post_id', $post->id)
+            ->where('user_id', $user->id)
+            ->where('body', $cleanBody)
+            ->where('created_at', '>=', now()->subMinutes(2))
+            ->exists();
+
+        if ($isDuplicate) {
+            return back()->withErrors(['body' => 'Komentar yang sama baru saja dikirim.']);
+        }
+
         $parentId = null;
         if (! empty($validated['parent_id'])) {
             $parent = Comment::query()
@@ -39,8 +53,8 @@ class PostCommentController extends Controller
             $parentId = $parent?->id;
         }
 
-        $user = $request->user();
         $status = CommentModeration::resolveInitialStatus($user, $cleanBody);
+        $isApproved = $status === 'approved';
 
         Comment::create([
             'post_id' => $post->id,
@@ -48,9 +62,12 @@ class PostCommentController extends Controller
             'parent_id' => $parentId,
             'body' => $cleanBody,
             'status' => $status,
+            'approved_by' => $isApproved ? $user->id : null,
+            'approved_at' => $isApproved ? now() : null,
+            'rejection_reason' => null,
         ]);
 
-        $message = $status === 'approved'
+        $message = $isApproved
             ? 'Komentar Anda berhasil diterbitkan.'
             : 'Komentar terkirim dan menunggu moderasi admin.';
 

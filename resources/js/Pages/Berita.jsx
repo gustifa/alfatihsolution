@@ -21,6 +21,7 @@ export default function Berita({ posts, categories = [], filters = {} }) {
             {
                 q: searchQuery || undefined,
                 kategori: filters?.kategori || undefined,
+                unggulan: filters?.unggulan || undefined,
             },
             { preserveState: true, replace: true }
         );
@@ -31,6 +32,19 @@ export default function Berita({ posts, categories = [], filters = {} }) {
             '/berita',
             {
                 kategori: slug || undefined,
+                q: searchQuery || undefined,
+                unggulan: filters?.unggulan || undefined,
+            },
+            { preserveState: true, replace: true }
+        );
+    };
+
+    const handleToggleUnggulan = () => {
+        router.get(
+            '/berita',
+            {
+                unggulan: filters?.unggulan ? undefined : '1',
+                kategori: filters?.kategori || undefined,
                 q: searchQuery || undefined,
             },
             { preserveState: true, replace: true }
@@ -45,6 +59,8 @@ export default function Berita({ posts, categories = [], filters = {} }) {
         }
         return `Baca panduan dan artikel lengkap seputar teknologi, pemrograman, dan edukasi di ${namaPerusahaan}.`;
     };
+
+    const formatCount = (value) => Number(value || 0).toLocaleString('id-ID');
 
     return (
         <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
@@ -75,13 +91,26 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                             type="button"
                             onClick={() => handleFilterKategori('')}
                             className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-                                !filters?.kategori
+                                !filters?.kategori && !filters?.unggulan
                                     ? 'bg-blue-600 text-white shadow-sm'
                                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                             }`}
                         >
                             Semua Topik
                         </button>
+
+                        <button
+                            type="button"
+                            onClick={handleToggleUnggulan}
+                            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                                filters?.unggulan
+                                    ? 'bg-amber-500 text-white shadow-sm'
+                                    : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                            }`}
+                        >
+                            ★ Unggulan
+                        </button>
+
                         {categories.map((cat) => (
                             <button
                                 key={cat.id}
@@ -123,6 +152,9 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                             {dataBerita.map((post) => {
                                 const tanggalTerbit = post.published_at || post.created_at;
+                                const viewsCount = Number(post.views_count || 0);
+                                const likesCount = Number(post.likes_count || 0);
+                                const commentsCount = Number(post.comments_count || 0);
 
                                 return (
                                     <article
@@ -141,16 +173,23 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                                                 companyName={namaPerusahaan}
                                                 className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
                                             />
-                                            {post.category && post.featured_image && (
-                                                <span className="absolute top-3 left-3 px-3 py-1 bg-blue-600/95 backdrop-blur-sm text-white text-[11px] font-bold rounded-full shadow">
-                                                    {post.category.name}
-                                                </span>
-                                            )}
+                                            <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
+                                                {post.category && post.featured_image && (
+                                                    <span className="px-3 py-1 bg-blue-600/95 backdrop-blur-sm text-white text-[11px] font-bold rounded-full shadow">
+                                                        {post.category.name}
+                                                    </span>
+                                                )}
+                                                {Boolean(post.is_featured) && (
+                                                    <span className="px-2.5 py-1 bg-amber-500/95 backdrop-blur-sm text-white text-[11px] font-bold rounded-full shadow">
+                                                        ★ Unggulan
+                                                    </span>
+                                                )}
+                                            </div>
                                         </Link>
 
                                         {/* Isi Ringkasan Artikel */}
                                         <div className="p-6 flex flex-col flex-grow">
-                                            <div className="flex items-center gap-2 text-xs text-slate-500 font-medium mb-3">
+                                            <div className="flex items-center flex-wrap gap-2 text-xs text-slate-500 font-medium mb-3">
                                                 <time dateTime={tanggalTerbit}>
                                                     {new Date(tanggalTerbit).toLocaleDateString('id-ID', {
                                                         year: 'numeric',
@@ -162,6 +201,12 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                                                     <>
                                                         <span>•</span>
                                                         <span>{post.author.name}</span>
+                                                    </>
+                                                )}
+                                                {post.reading_time > 0 && (
+                                                    <>
+                                                        <span>•</span>
+                                                        <span>{post.reading_time} mnt baca</span>
                                                     </>
                                                 )}
                                             </div>
@@ -176,8 +221,8 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                                                 {getRingkasan(post)}
                                             </p>
 
-                                            {/* Tombol Baca Selengkapnya */}
-                                            <div className="mt-auto pt-4 border-t border-slate-100">
+                                            {/* Metrik Engagement + Tombol Baca */}
+                                            <div className="mt-auto pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                                                 <Link
                                                     href={`/berita/${post.slug || post.id}`}
                                                     className="text-blue-600 font-bold hover:text-blue-800 transition-colors inline-flex items-center text-sm"
@@ -197,6 +242,34 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                                                         />
                                                     </svg>
                                                 </Link>
+
+                                                <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-500">
+                                                    <span title="Jumlah dibaca" className="inline-flex items-center gap-1">
+                                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                                        </svg>
+                                                        {formatCount(viewsCount)}
+                                                    </span>
+
+                                                    {likesCount > 0 && (
+                                                        <span title="Jumlah suka" className="inline-flex items-center gap-1 text-rose-600">
+                                                            <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                                                                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                                                            </svg>
+                                                            {formatCount(likesCount)}
+                                                        </span>
+                                                    )}
+
+                                                    {commentsCount > 0 && (
+                                                        <span title="Jumlah komentar" className="inline-flex items-center gap-1">
+                                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                                                            </svg>
+                                                            {formatCount(commentsCount)}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     </article>
@@ -251,21 +324,21 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                             />
                         </svg>
                         <h3 className="text-lg font-bold text-slate-900">
-                            {filters?.q || filters?.kategori
+                            {filters?.q || filters?.kategori || filters?.unggulan
                                 ? 'Artikel tidak ditemukan'
                                 : 'Belum ada artikel yang diterbitkan'}
                         </h3>
                         <p className="text-slate-500 text-sm mt-1">
-                            {filters?.q || filters?.kategori
+                            {filters?.q || filters?.kategori || filters?.unggulan
                                 ? 'Coba gunakan kata kunci lain atau tampilkan semua topik.'
                                 : 'Pastikan artikel di panel admin Filament berstatus "Published".'}
                         </p>
-                        {(filters?.q || filters?.kategori) && (
+                        {(filters?.q || filters?.kategori || filters?.unggulan) && (
                             <button
                                 type="button"
                                 onClick={() => {
                                     setSearchQuery('');
-                                    handleFilterKategori('');
+                                    router.get('/berita', {}, { preserveState: true, replace: true });
                                 }}
                                 className="mt-4 px-5 py-2 bg-blue-600 text-white text-xs font-bold rounded-xl hover:bg-blue-700 transition"
                             >

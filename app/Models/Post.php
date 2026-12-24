@@ -6,16 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-
-// 1. Jalur Trait LogsActivity yang benar
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
-
-// 2. Jalur LogOptions yang benar berdasarkan dokumentasi resmi Spatie v5
 use Spatie\Activitylog\Support\LogOptions;
 
 class Post extends Model
 {
-    // Aktifkan kembali trait ini
     use LogsActivity;
 
     protected $guarded = [];
@@ -24,7 +19,32 @@ class Post extends Model
     {
         return [
             'published_at' => 'datetime',
+            'is_featured' => 'boolean',
+            'reading_time' => 'integer',
+            'views_count' => 'integer',
+            'likes_count' => 'integer',
+            'comments_count' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Post $post): void {
+            if ($post->status === 'published' && blank($post->published_at)) {
+                $post->published_at = now();
+            }
+
+            $bodyField = collect(['body', 'content', 'description'])
+                ->first(fn (string $field): bool => array_key_exists($field, $post->attributes) || isset($post->{$field}));
+
+            if ($bodyField !== null) {
+                $plainText = trim(strip_tags((string) $post->{$bodyField}));
+                if ($plainText !== '') {
+                    $wordCount = str_word_count($plainText);
+                    $post->reading_time = max(1, (int) ceil($wordCount / 200));
+                }
+            }
+        });
     }
 
     public function author(): BelongsTo
@@ -32,7 +52,6 @@ class Post extends Model
         return $this->belongsTo(User::class, 'author_id');
     }
 
-    // Aktifkan kembali fungsi konfigurasi log ini
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -55,5 +74,43 @@ class Post extends Model
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
+    }
+
+    public function likes(): HasMany
+    {
+        return $this->hasMany(PostLike::class);
+    }
+
+    public function bookmarks(): HasMany
+    {
+        return $this->hasMany(PostBookmark::class);
+    }
+
+    public function likedByUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'post_likes')->withTimestamps();
+    }
+
+    public function bookmarkedByUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'post_bookmarks')->withTimestamps();
+    }
+
+    public function isLikedBy(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return $this->likes()->where('user_id', $user->id)->exists();
+    }
+
+    public function isBookmarkedBy(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return $this->bookmarks()->where('user_id', $user->id)->exists();
     }
 }

@@ -220,3 +220,8 @@ Route::get('/admin/service-tickets/{record}/print', function ($record) {
     $ticket = ServiceTicket::findOrFail($record);
     return view('print.service-ticket', compact('ticket'));
 })->name('service-tickets.print')->middleware(['auth']);
+
+Route::middleware(['auth', 'throttle:30,1'])->group(function () {
+    Route::post('/berita/{post:slug}/like', [PostLikeController::class, 'toggle'])
+        ->name('posts.like.toggle');
+});

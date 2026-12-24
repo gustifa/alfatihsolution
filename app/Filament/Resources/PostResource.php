@@ -447,6 +447,11 @@ class PostResource extends Resource
                                     })
                                     ->required(),
 
+                                Toggle::make('is_featured')
+                                    ->label('Artikel Unggulan (Featured)')
+                                    ->helperText('Tampilkan sebagai sorotan utama di beranda / portal.')
+                                    ->default(false),
+
                                 DateTimePicker::make('published_at')
                                     ->label('Tanggal & Jam Publikasi')
                                     ->seconds(false)
@@ -596,6 +601,12 @@ class PostResource extends Resource
                     ->weight('bold')
                     ->wrap(),
 
+                Tables\Columns\IconColumn::make('is_featured')
+                    ->label('Unggulan')
+                    ->boolean()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('category.name')
                     ->label('Kategori')
                     ->sortable()
@@ -610,6 +621,30 @@ class PostResource extends Resource
                         'success' => 'published',
                         'warning' => 'archived',
                     ]),
+
+                TextColumn::make('reading_time')
+                    ->label('Baca')
+                    ->formatStateUsing(fn (?int $state): string => $state ? "{$state} mnt" : '-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('views_count')
+                    ->label('Views')
+                    ->numeric()
+                    ->sortable()
+                    ->toggleable(),
+
+                TextColumn::make('likes_count')
+                    ->label('Likes')
+                    ->numeric()
+                    ->sortable()
+                    ->toggleable(),
+
+                TextColumn::make('comments_count')
+                    ->label('Komentar')
+                    ->numeric()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('author.name')
                     ->label('Penulis')
@@ -654,6 +689,8 @@ class PostResource extends Resource
                         'published' => 'Dipublikasikan',
                         'archived' => 'Diarsipkan',
                     ]),
+                Tables\Filters\TernaryFilter::make('is_featured')
+                    ->label('Artikel Unggulan'),
                 Tables\Filters\SelectFilter::make('category_id')
                     ->label('Kategori')
                     ->relationship('category', 'name'),
