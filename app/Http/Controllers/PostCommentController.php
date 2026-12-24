@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Comment;
 use App\Models\Post;
+use App\Support\CommentModeration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -29,20 +30,30 @@ class PostCommentController extends Controller
 
         $parentId = null;
         if (! empty($validated['parent_id'])) {
-            $parent = Comment::where('id', $validated['parent_id'])
+            $parent = Comment::query()
+                ->where('id', $validated['parent_id'])
                 ->where('post_id', $post->id)
+                ->where('status', 'approved')
                 ->first();
+
             $parentId = $parent?->id;
         }
 
+        $user = $request->user();
+        $status = CommentModeration::resolveInitialStatus($user, $cleanBody);
+
         Comment::create([
             'post_id' => $post->id,
-            'user_id' => $request->user()->id,
+            'user_id' => $user->id,
             'parent_id' => $parentId,
             'body' => $cleanBody,
-            'status' => 'pending', // Aman untuk moderasi & AdSense
+            'status' => $status,
         ]);
 
-        return back()->with('success', 'Komentar terkirim dan menunggu moderasi admin.');
+        $message = $status === 'approved'
+            ? 'Komentar Anda berhasil diterbitkan.'
+            : 'Komentar terkirim dan menunggu moderasi admin.';
+
+        return back()->with('success', $message);
     }
 }
