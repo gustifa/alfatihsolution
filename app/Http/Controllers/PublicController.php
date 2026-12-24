@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 class PublicController extends Controller
 {
@@ -154,6 +155,23 @@ class PublicController extends Controller
             ->where('slug', $slug)
             ->where('status', 'published')
             ->firstOrFail();
+
+        // Increment views_count dengan cooldown session (30 menit) agar tidak memicu hook saving
+        if (Schema::hasTable('posts') && Schema::hasColumn('posts', 'views_count')) {
+            $sessionKey = 'viewed_post_' . $post->id;
+            $lastViewedAt = (int) session($sessionKey, 0);
+            $cooldownSeconds = 30 * 60;
+
+            if ($lastViewedAt === 0 || (now()->timestamp - $lastViewedAt) >= $cooldownSeconds) {
+                session()->put($sessionKey, now()->timestamp);
+
+                DB::transaction(function () use ($post) {
+                    Post::whereKey($post->id)->increment('views_count');
+                });
+
+                $post->refresh();
+            }
+        }
 
         // Artikel terkait untuk memperkuat internal linking SEO & pageviews AdSense
         $relatedPosts = Post::with(['category', 'author'])
