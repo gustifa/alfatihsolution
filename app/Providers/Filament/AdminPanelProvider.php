@@ -64,7 +64,7 @@ class AdminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-cog-6-tooth')
                     ->collapsed(),
             ])
-            ->login()
+            ->login(\App\Filament\Pages\Auth\AdminLogin::class)
             ->brandName(fn () => CompanyProfile::first()?->nama_perusahaan ?? 'Al-Fatih Solution')
             ->brandLogo(fn () => view('filament.components.brand-logo'))
             ->favicon(function () {
