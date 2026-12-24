@@ -1,40 +1,12 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Widgets;
 
-use Filament\Pages\Dashboard as BaseDashboard;
+use Filament\Widgets\Widget;
 
-class ClientWelcomeWidget extends BaseDashboard
+class ClientWelcomeWidget extends Widget
 {
-    public function getHeading(): string
-    {
-        return $this->isAdmin() ? 'Dashboard' : 'Dashboard Klien';
-    }
+    protected static string $view = 'filament.widgets.client-welcome';
 
-    public function getWidgets(): array
-    {
-        if ($this->isAdmin()) {
-            return [
-                \App\Filament\Widgets\WelcomeBannerWidget::class,
-                \App\Filament\Widgets\AdminStatsOverview::class,
-            ];
-        }
-
-        return [
-            \App\Filament\Widgets\ClientWelcomeWidget::class,
-            \App\Filament\Widgets\ClientOrdersOverview::class,
-        ];
-    }
-
-    protected function isAdmin(): bool
-    {
-        $user = auth()->user();
-        if (! $user) {
-            return false;
-        }
-
-        return method_exists($user, 'hasRole')
-            ? $user->hasAnyRole(['super_admin', 'admin'])
-            : false;
-    }
+    protected int | string | array $columnSpan = 'full';
 }
