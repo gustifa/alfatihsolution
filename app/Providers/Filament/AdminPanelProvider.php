@@ -232,13 +232,49 @@ class AdminPanelProvider extends PanelProvider
                 ')
             )
             // 3. CSS Kustom Eksternal untuk Sidebar, Topbar & Spacing
+            // 3. CSS Kustom Langsung di Provider (Aman dari 404 / Beda Document Root)
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 function (): string {
-                    $cssPath = public_path('css/filament-admin.css');
-                    $version = file_exists($cssPath) ? '?v=' . filemtime($cssPath) : '';
+                    $css = <<<'CSS'
+                        .fi-sidebar-nav {
+                            padding-top: 0.45rem !important;
+                            padding-bottom: 0.45rem !important;
+                        }
 
-                    return '<link rel="stylesheet" href="' . asset('css/filament-admin.css') . $version . '">';
+                        .fi-sidebar-nav-groups,
+                        .fi-sidebar-nav > ul {
+                            gap: 0.35rem !important;
+                        }
+
+                        .fi-sidebar-group {
+                            gap: 0.1rem !important;
+                        }
+
+                        .fi-sidebar-group-btn {
+                            padding: 0.35rem 0.5rem !important;
+                        }
+
+                        .fi-sidebar-group-items {
+                            gap: 0.05rem !important;
+                            margin-top: 0.05rem !important;
+                        }
+
+                        .fi-sidebar-item > a {
+                            padding: 0.35rem 0.65rem !important;
+                            line-height: 1.25 !important;
+                        }
+                    CSS;
+
+                    $externalPath = public_path('css/filament-admin.css');
+                    if (is_file($externalPath)) {
+                        $loaded = file_get_contents($externalPath);
+                        if ($loaded !== false && trim($loaded) !== '') {
+                            $css .= "\n" . $loaded;
+                        }
+                    }
+
+                    return '<style id="alfatih-filament-admin-css">' . $css . '</style>';
                 }
             )
             // 4. SweetAlert2 Global Listener
