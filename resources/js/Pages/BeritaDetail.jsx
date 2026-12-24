@@ -59,7 +59,8 @@ export default function BeritaDetail({
         ? `${window.location.pathname}${window.location.search}`
         : url || "/berita";
 
-    const baseLogin = props.auth?.loginUrl || "/auth/google";
+    // Utamakan URL login dari shared props Inertia; fallback ke /admin/login jika /auth/google belum ada
+    const baseLogin = props.auth?.loginUrl || "/admin/login";
     const separator = baseLogin.includes("?") ? "&" : "?";
 
     return `${baseLogin}${separator}redirect=${encodeURIComponent(redirectTo)}`;
