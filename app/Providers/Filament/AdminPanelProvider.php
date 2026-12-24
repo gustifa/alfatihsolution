@@ -62,10 +62,6 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Pengguna & Hak Akses')
                     ->icon('heroicon-o-shield-check')
                     ->collapsed(),
-
-                NavigationGroup::make('Sistem')
-                    ->icon('heroicon-o-cog-6-tooth')
-                    ->collapsed(),
             ])
             ->navigationItems([
                 NavigationItem::make('Roles')
@@ -136,47 +132,52 @@ class AdminPanelProvider extends PanelProvider
             ->plugins([
                 FilamentShieldPlugin::make(),
             ])
-            // 1. Topbar Atas: Badge Peran/Versi, Identitas Perusahaan & Tombol Cepat
+            // 1. Topbar Atas: Semua Elemen Tampil di Desktop & Mobile (Avatar Tetap di Kanan)
             ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
                 function (): string {
                     $isAdmin = $this->isAdminUser();
 
                     return Blade::render('
-                        <div class="hidden lg:flex items-center gap-3 mr-2">
+                        <div class="afs-topbar-meta"
+                             style="display:flex; align-items:center; gap:6px; margin-right:4px; flex-wrap:nowrap; justify-content:flex-end; max-width:100%;">
                             @if($isAdmin)
-                                <span style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;"
-                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                                    <span style="background:#4f46e5;" class="w-1.5 h-1.5 rounded-full"></span>
-                                    AFS v2.0 • Production
+                                <span class="afs-topbar-badge"
+                                      style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe; display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:9999px; font-size:10px; font-weight:700; white-space:nowrap; flex-shrink:0;">
+                                    <span style="background:#4f46e5; width:6px; height:6px; border-radius:9999px;"></span>
+                                    AFS v2.0 • Prod
                                 </span>
                             @else
-                                <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;"
-                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                                    <span style="background:#10b981;" class="w-1.5 h-1.5 rounded-full"></span>
+                                <span class="afs-topbar-badge"
+                                      style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:9999px; font-size:10px; font-weight:700; white-space:nowrap; flex-shrink:0;">
+                                    <span style="background:#10b981; width:6px; height:6px; border-radius:9999px;"></span>
                                     Portal Klien
                                 </span>
                             @endif
 
-                            <div class="text-left leading-tight border-l border-slate-200 pl-3">
-                                <div class="text-xs font-bold text-slate-800">
+                            <div class="afs-topbar-company"
+                                 style="text-align:left; line-height:1.15; border-left:1px solid #e2e8f0; padding-left:8px; flex-shrink:0;">
+                                <div class="afs-topbar-company-name"
+                                     style="font-size:11px; font-weight:700; color:#0f172a; white-space:nowrap;">
                                     {{ $company?->nama_perusahaan ?? "Al-Fatih Solution" }}
                                 </div>
-                                <div class="text-[10px] text-slate-500">
+                                <div class="afs-topbar-company-slogan"
+                                     style="font-size:9px; color:#64748b; white-space:nowrap;">
                                     {{ $isAdmin ? ($company?->slogan ?? "Software House & IT Solution") : "Area Anggota & Layanan" }}
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-2 ml-2 pl-3 border-l border-slate-200">
-                                <a href="{{ url("/") }}" target="_blank"
-                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
-                                    <x-heroicon-o-globe-alt class="w-4 h-4 text-indigo-600" />
-                                    <span>Lihat Website</span>
+                            <div class="afs-topbar-actions"
+                                 style="display:inline-flex; align-items:center; gap:4px; border-left:1px solid #e2e8f0; padding-left:6px; flex-shrink:0;">
+                                <a href="{{ url("/") }}" target="_blank" title="Lihat Website"
+                                   style="display:inline-flex; align-items:center; gap:4px; padding:4px 7px; border-radius:7px; font-size:10px; font-weight:600; color:#334155; background:#ffffff; border:1px solid #cbd5e1; white-space:nowrap; text-decoration:none;">
+                                    <x-heroicon-o-globe-alt style="width:13px; height:13px; color:#4f46e5; flex-shrink:0;" />
+                                    <span>Web</span>
                                 </a>
-                                <a href="{{ url("/berita") }}" target="_blank"
-                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
-                                    <x-heroicon-o-newspaper class="w-4 h-4 text-blue-600" />
-                                    <span>Blog Publik</span>
+                                <a href="{{ url("/berita") }}" target="_blank" title="Blog Publik"
+                                   style="display:inline-flex; align-items:center; gap:4px; padding:4px 7px; border-radius:7px; font-size:10px; font-weight:600; color:#334155; background:#ffffff; border:1px solid #cbd5e1; white-space:nowrap; text-decoration:none;">
+                                    <x-heroicon-o-newspaper style="width:13px; height:13px; color:#2563eb; flex-shrink:0;" />
+                                    <span>Blog</span>
                                 </a>
                             </div>
                         </div>
@@ -192,7 +193,6 @@ class AdminPanelProvider extends PanelProvider
                 fn (): string => Blade::render('
                     @if(auth()->check())
                         <div x-data class="px-3 pb-3 pt-2 border-t border-slate-100">
-                            {{-- Tampilan Penuh saat Sidebar Terbuka --}}
                             <div x-show="$store.sidebar.isOpen"
                                  style="background:#f8fafc; border:1px solid #e2e8f0;"
                                  class="px-2.5 py-2 rounded-xl flex items-center justify-between gap-2">
@@ -219,7 +219,6 @@ class AdminPanelProvider extends PanelProvider
                                 </form>
                             </div>
 
-                            {{-- Tampilan Ringkas saat Sidebar Dilipat (Collapsed) --}}
                             <div x-show="!$store.sidebar.isOpen" x-cloak class="flex justify-center">
                                 <div title="{{ ucwords(auth()->user()->name) }}"
                                      style="background:#0f172a;"
@@ -231,7 +230,6 @@ class AdminPanelProvider extends PanelProvider
                     @endif
                 ')
             )
-            // 3. CSS Kustom Eksternal untuk Sidebar, Topbar & Spacing
             // 3. CSS Kustom Langsung di Provider (Aman dari 404 / Beda Document Root)
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
@@ -263,6 +261,88 @@ class AdminPanelProvider extends PanelProvider
                         .fi-sidebar-item > a {
                             padding: 0.35rem 0.65rem !important;
                             line-height: 1.25 !important;
+                        }
+
+                        @media (max-width: 1023px) {
+                            .fi-topbar > div {
+                                flex-wrap: nowrap !important;
+                                align-items: center !important;
+                                gap: 6px !important;
+                                height: auto !important;
+                                min-height: 4rem !important;
+                                padding-top: 6px !important;
+                                padding-bottom: 6px !important;
+                            }
+
+                            /* Tombol hamburger tetap di paling kiri */
+                            .fi-topbar > div > button:first-child,
+                            .fi-topbar .fi-topbar-open-collapse-sidebar-btn {
+                                order: 1 !important;
+                                flex-shrink: 0 !important;
+                            }
+
+                            /* Area kanan (meta + avatar) didorong ke kanan, tidak menekan avatar */
+                            .fi-topbar > div > div:last-child {
+                                order: 2 !important;
+                                margin-left: auto !important;
+                                display: flex !important;
+                                align-items: center !important;
+                                justify-content: flex-end !important;
+                                min-width: 0 !important;
+                                max-width: calc(100% - 3.25rem) !important;
+                                overflow: visible !important;
+                            }
+
+                            .afs-topbar-meta {
+                                min-width: 0 !important;
+                                flex: 1 1 auto !important;
+                                overflow-x: auto !important;
+                                -webkit-overflow-scrolling: touch;
+                                scrollbar-width: none;
+                                padding-bottom: 2px !important;
+                            }
+
+                            .afs-topbar-meta::-webkit-scrollbar {
+                                display: none;
+                            }
+
+                            .fi-user-menu {
+                                order: 3 !important;
+                                flex-shrink: 0 !important;
+                                margin-left: 6px !important;
+                            }
+                        }
+
+                        @media (max-width: 480px) {
+                            .fi-topbar > div > div:last-child {
+                                max-width: calc(100% - 2.75rem) !important;
+                            }
+
+                            .afs-topbar-meta {
+                                max-width: 190px !important;
+                            }
+
+                            .afs-topbar-badge {
+                                padding: 2px 6px !important;
+                                font-size: 9px !important;
+                            }
+
+                            .afs-topbar-company {
+                                padding-left: 6px !important;
+                            }
+
+                            .afs-topbar-company-name {
+                                font-size: 10px !important;
+                            }
+
+                            .afs-topbar-company-slogan {
+                                font-size: 8.5px !important;
+                            }
+
+                            .afs-topbar-actions a {
+                                padding: 3px 6px !important;
+                                font-size: 9.5px !important;
+                            }
                         }
                     CSS;
 
