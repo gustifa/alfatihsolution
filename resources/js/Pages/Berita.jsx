@@ -5,8 +5,9 @@ import Footer from '@/Components/Footer';
 import PostThumbnail from '@/Components/PostThumbnail';
 
 export default function Berita({ posts, categories = [], filters = {} }) {
-    const { profil } = usePage().props;
+    const { profil, auth } = usePage().props;
     const namaPerusahaan = profil?.nama || 'Al-Fatih Solution';
+    const isAuthenticated = Boolean(auth?.user);
 
     // Mendukung format paginasi Laravel (posts.data) maupun array biasa
     const dataBerita = posts?.data || (Array.isArray(posts) ? posts : []);
@@ -21,7 +22,8 @@ export default function Berita({ posts, categories = [], filters = {} }) {
             {
                 q: searchQuery || undefined,
                 kategori: filters?.kategori || undefined,
-                unggulan: filters?.unggulan || undefined,
+                unggulan: filters?.unggulan ? '1' : undefined,
+                tersimpan: isAuthenticated && filters?.tersimpan ? '1' : undefined,
             },
             { preserveState: true, replace: true }
         );
@@ -33,7 +35,8 @@ export default function Berita({ posts, categories = [], filters = {} }) {
             {
                 kategori: slug || undefined,
                 q: searchQuery || undefined,
-                unggulan: filters?.unggulan || undefined,
+                unggulan: filters?.unggulan ? '1' : undefined,
+                tersimpan: isAuthenticated && filters?.tersimpan ? '1' : undefined,
             },
             { preserveState: true, replace: true }
         );
@@ -51,16 +54,35 @@ export default function Berita({ posts, categories = [], filters = {} }) {
         );
     };
 
+    const handleToggleTersimpan = () => {
+        if (!isAuthenticated) return;
+
+        router.get(
+            '/berita',
+            {
+                tersimpan: filters?.tersimpan ? undefined : '1',
+                kategori: filters?.kategori || undefined,
+                q: searchQuery || undefined,
+            },
+            { preserveState: true, replace: true }
+        );
+    };
+
     const getRingkasan = (post) => {
         if (post.meta_description) return post.meta_description;
         if (post.content) {
             const plainText = post.content.replace(/<[^>]*>?/gm, '');
-            return plainText.length > 140 ? plainText.substring(0, 140) + '...' : plainText;
+            return plainText.length > 140 ? `${plainText.substring(0, 140)}...` : plainText;
         }
         return `Baca panduan dan artikel lengkap seputar teknologi, pemrograman, dan edukasi di ${namaPerusahaan}.`;
     };
 
     const formatCount = (value) => Number(value || 0).toLocaleString('id-ID');
+    const isSavedActive = isAuthenticated && Boolean(filters?.tersimpan);
+    const isFeaturedActive = !isSavedActive && Boolean(filters?.unggulan);
+    const hasActiveFilter = Boolean(
+        filters?.q || filters?.kategori || isFeaturedActive || isSavedActive
+    );
 
     return (
         <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
@@ -89,9 +111,15 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                     <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
                         <button
                             type="button"
-                            onClick={() => handleFilterKategori('')}
+                            onClick={() =>
+                                router.get(
+                                    '/berita',
+                                    { q: searchQuery || undefined },
+                                    { preserveState: true, replace: true }
+                                )
+                            }
                             className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-                                !filters?.kategori && !filters?.unggulan
+                                !filters?.kategori && !isFeaturedActive && !isSavedActive
                                     ? 'bg-blue-600 text-white shadow-sm'
                                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                             }`}
@@ -103,13 +131,27 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                             type="button"
                             onClick={handleToggleUnggulan}
                             className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-                                filters?.unggulan
+                                isFeaturedActive
                                     ? 'bg-amber-500 text-white shadow-sm'
                                     : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
                             }`}
                         >
                             ★ Unggulan
                         </button>
+
+                        {isAuthenticated && (
+                            <button
+                                type="button"
+                                onClick={handleToggleTersimpan}
+                                className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                                    isSavedActive
+                                        ? 'bg-emerald-600 text-white shadow-sm'
+                                        : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                }`}
+                            >
+                                🔖 Tersimpan
+                            </button>
+                        )}
 
                         {categories.map((cat) => (
                             <button
@@ -324,16 +366,16 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                             />
                         </svg>
                         <h3 className="text-lg font-bold text-slate-900">
-                            {filters?.q || filters?.kategori || filters?.unggulan
+                            {hasActiveFilter
                                 ? 'Artikel tidak ditemukan'
                                 : 'Belum ada artikel yang diterbitkan'}
                         </h3>
                         <p className="text-slate-500 text-sm mt-1">
-                            {filters?.q || filters?.kategori || filters?.unggulan
+                            {hasActiveFilter
                                 ? 'Coba gunakan kata kunci lain atau tampilkan semua topik.'
                                 : 'Pastikan artikel di panel admin Filament berstatus "Published".'}
                         </p>
-                        {(filters?.q || filters?.kategori || filters?.unggulan) && (
+                        {hasActiveFilter && (
                             <button
                                 type="button"
                                 onClick={() => {

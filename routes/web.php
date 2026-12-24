@@ -226,4 +226,6 @@ Route::middleware(['auth', 'throttle:30,1'])->group(function () {
         ->name('posts.like.toggle');
     Route::post('/berita/{post:slug}/bookmark', [\App\Http\Controllers\PostBookmarkController::class, 'toggle'])
         ->name('posts.bookmark.toggle');
+    Route::get('/tersimpan', [\App\Http\Controllers\PostBookmarkController::class, 'index'])
+        ->name('posts.bookmarks.index');
 });

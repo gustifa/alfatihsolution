@@ -87,12 +87,25 @@ class PublicController extends Controller
     {
         $profilData = $this->getFormattedProfil();
 
+        $isAuthenticated = (bool) $request->user();
+        $onlyFeatured = $request->boolean('unggulan');
+        $onlySaved = $isAuthenticated && $request->boolean('tersimpan');
+
         $query = Post::with(['category', 'author'])
             ->where('status', 'published')
             ->where(function ($q) {
                 $q->whereNull('published_at')
                   ->orWhere('published_at', '<=', now());
             });
+
+        if ($onlyFeatured) {
+            $query->where('is_featured', true);
+        }
+
+        if ($onlySaved) {
+            $userId = $request->user()->id;
+            $query->whereHas('bookmarkedBy', fn ($q) => $q->where('users.id', $userId));
+        }
 
         if ($request->filled('kategori')) {
             $query->whereHas('category', fn ($q) => $q->where('slug', $request->kategori));
@@ -116,7 +129,12 @@ class PublicController extends Controller
             'profil' => $profilData,
             'posts' => $posts,
             'categories' => $categories,
-            'filters' => $request->only(['kategori', 'q']),
+            'filters' => [
+                'kategori' => $request->input('kategori'),
+                'q' => $request->input('q'),
+                'unggulan' => $onlyFeatured ? '1' : null,
+                'tersimpan' => $onlySaved ? '1' : null,
+            ],
             'seo' => [
                 'title' => 'Blog & Artikel Teknologi, Edukasi & Servis IT | ' . $profilData['nama'],
                 'description' => 'Kumpulan tutorial pemrograman web, panduan modul ajar kurikulum merdeka, dan tips perawatan serta servis perangkat IT.',
@@ -162,6 +180,20 @@ class PublicController extends Controller
                 ->count();
         }
 
+        $user = auth()->user();
+        $isLiked = false;
+        $isBookmarked = false;
+
+        if ($user) {
+            if (Schema::hasTable('post_likes')) {
+                $isLiked = $post->isLikedBy($user);
+            }
+
+            if (Schema::hasTable('post_bookmarks')) {
+                $isBookmarked = $post->isBookmarkedBy($user);
+            }
+        }
+
         $metaTitle = ($post->meta_title ?: $post->title) . ' | ' . $profilData['nama'];
         $metaDesc = $post->meta_description ?: Str::limit(strip_tags($post->content), 155);
         $metaImage = $post->featured_image
@@ -174,6 +206,8 @@ class PublicController extends Controller
             'relatedPosts' => $relatedPosts,
             'comments' => $comments,
             'commentsCount' => $commentsCount,
+            'isLiked' => $isLiked,
+            'isBookmarked' => $isBookmarked,
             'flash' => [
                 'success' => session('success'),
                 'error' => session('error'),

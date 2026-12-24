@@ -53,13 +53,38 @@ export default function BeritaDetail({
     setBookmarked(Boolean(isBookmarked ?? post?.is_bookmarked));
   }, [post?.id, post?.likes_count, post?.is_liked, post?.is_bookmarked, isLiked, isBookmarked]);
 
+  const getLoginUrl = () => {
+    const redirectTo =
+      typeof window !== "undefined"
+        ? `${window.location.pathname}${window.location.search}`
+        : url || "/berita";
+
+    const baseLogin = props.auth?.loginUrl || "/auth/google";
+    const separator = baseLogin.includes("?") ? "&" : "?";
+
+    return `${baseLogin}${separator}redirect=${encodeURIComponent(redirectTo)}`;
+  };
+
   const getCsrfToken = () => {
     if (typeof document === "undefined") return "";
-    return (
-      document
-        .querySelector('meta[name="csrf-token"]')
-        ?.getAttribute("content") || ""
-    );
+
+    const metaToken = document
+      .querySelector('meta[name="csrf-token"]')
+      ?.getAttribute("content");
+    if (metaToken) return metaToken;
+
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+  };
+
+  const buildEngagementHeaders = () => {
+    const token = getCsrfToken();
+
+    return {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+      ...(token ? { "X-CSRF-TOKEN": token, "X-XSRF-TOKEN": token } : {}),
+    };
   };
 
   const showEngagementNotice = (message) => {
@@ -73,7 +98,7 @@ export default function BeritaDetail({
     if (!post?.slug || likeLoading) return;
 
     if (!isAuthenticated) {
-      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+      window.location.href = getLoginUrl();
       return;
     }
 
@@ -81,16 +106,12 @@ export default function BeritaDetail({
     try {
       const res = await fetch(`/berita/${post.slug}/like`, {
         method: "POST",
-        headers: {
-          Accept: "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-          "X-CSRF-TOKEN": getCsrfToken(),
-        },
+        headers: buildEngagementHeaders(),
         credentials: "same-origin",
       });
 
       if (res.status === 401) {
-        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+        window.location.href = getLoginUrl();
         return;
       }
 
@@ -116,7 +137,7 @@ export default function BeritaDetail({
     if (!post?.slug || bookmarkLoading) return;
 
     if (!isAuthenticated) {
-      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+      window.location.href = getLoginUrl();
       return;
     }
 
@@ -124,16 +145,12 @@ export default function BeritaDetail({
     try {
       const res = await fetch(`/berita/${post.slug}/bookmark`, {
         method: "POST",
-        headers: {
-          Accept: "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-          "X-CSRF-TOKEN": getCsrfToken(),
-        },
+        headers: buildEngagementHeaders(),
         credentials: "same-origin",
       });
 
       if (res.status === 401) {
-        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+        window.location.href = getLoginUrl();
         return;
       }
 

@@ -91,9 +91,19 @@ class Post extends Model
         return $this->belongsToMany(User::class, 'post_likes')->withTimestamps();
     }
 
+    public function likedBy(): BelongsToMany
+    {
+        return $this->likedByUsers();
+    }
+
     public function bookmarkedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'post_bookmarks')->withTimestamps();
+    }
+
+    public function bookmarkedBy(): BelongsToMany
+    {
+        return $this->bookmarkedByUsers();
     }
 
     public function isLikedBy(?User $user): bool

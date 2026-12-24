@@ -11,6 +11,20 @@ use Illuminate\Support\Facades\DB;
 
 class PostBookmarkController extends Controller
 {
+    public function index(Request $request)
+    {
+        $posts = $request->user()
+            ->bookmarkedPosts()
+            ->with(['category:id,name,slug', 'author:id,name'])
+            ->where('status', 'published')
+            ->orderByPivot('created_at', 'desc')
+            ->paginate(9)
+            ->withQueryString();
+
+        return inertia('BeritaTersimpan', [
+            'posts' => $posts,
+        ]);
+    }
     public function toggle(Request $request, Post $post): JsonResponse|RedirectResponse
     {
         abort_unless($post->status === 'published', 404);
