@@ -2,6 +2,9 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\AdminStatsOverview;
+use App\Filament\Widgets\ClientWelcomeWidget;
+use App\Filament\Widgets\WelcomeBannerWidget;
 use Filament\Pages\Dashboard as BaseDashboard;
 
 class Dashboard extends BaseDashboard
@@ -15,26 +18,28 @@ class Dashboard extends BaseDashboard
     {
         if ($this->isAdmin()) {
             return [
-                \App\Filament\Widgets\WelcomeBannerWidget::class,
-                \App\Filament\Widgets\AdminStatsOverview::class,
+                WelcomeBannerWidget::class,
+                AdminStatsOverview::class,
             ];
         }
 
         return [
-            \App\Filament\Widgets\ClientWelcomeWidget::class,
-            \App\Filament\Widgets\ClientOrdersOverview::class,
+            // ClientWelcomeWidget::class,
         ];
     }
 
     protected function isAdmin(): bool
     {
         $user = auth()->user();
-        if (! $user) {
+
+        if (! $user || ! method_exists($user, 'hasAnyRole')) {
             return false;
         }
 
-        return method_exists($user, 'hasRole')
-            ? $user->hasAnyRole(['super_admin', 'admin'])
-            : false;
+        try {
+            return $user->hasAnyRole(['super_admin', 'admin']);
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }
