@@ -2,7 +2,6 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\Pages\Dashboard as CustomDashboard;
 use App\Filament\Pages\ServerTools;
 use App\Filament\Pages\SystemLogs;
 use App\Filament\Resources\AiSettingResource;
@@ -25,6 +24,7 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
+use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -40,30 +40,10 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
-    public static function isAdminUser(): bool
-    {
-        $user = auth()->user();
-        if (! $user) {
-            return false;
-        }
-
-        if (method_exists($user, 'hasAnyRole')) {
-            try {
-                return $user->hasAnyRole(['super_admin', 'admin']);
-            } catch (\Throwable) {
-                return false;
-            }
-        }
-
-        return false;
-    }
-
     public function panel(Panel $panel): Panel
     {
         CustomRoleResource::navigationGroup('Pengguna & Hak Akses');
         CustomRoleResource::navigationSort(2);
-
-        $isAdmin = self::isAdminUser();
 
         return $panel
             ->default()
@@ -114,20 +94,14 @@ class AdminPanelProvider extends PanelProvider
                 UserResource::class,
             ])
             ->pages([
-                CustomDashboard::class,
+                Pages\Dashboard::class,
                 SystemLogs::class,
                 ServerTools::class,
             ])
-            ->widgets(
-                $isAdmin
-                    ? [
-                        WelcomeBannerWidget::class,
-                        AdminStatsOverview::class,
-                    ]
-                    : [
-                        \App\Filament\Widgets\ClientWelcomeWidget::class,
-                    ]
-            )
+            ->widgets([
+                WelcomeBannerWidget::class,
+                AdminStatsOverview::class,
+            ])
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
@@ -151,13 +125,12 @@ class AdminPanelProvider extends PanelProvider
                 fn (): string => Blade::render('
                     @php
                         $company = \App\Models\CompanyProfile::first();
-                        $isAdmin = \App\Providers\Filament\AdminPanelProvider::isAdminUser();
                     @endphp
                     <div class="hidden lg:flex items-center gap-3 mr-2">
                         <span style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;"
                               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold">
                             <span style="background:#4f46e5;" class="w-1.5 h-1.5 rounded-full"></span>
-                            {{ $isAdmin ? "AFS v2.0 • Production" : "Portal Klien" }}
+                            AFS v2.0 • Production
                         </span>
 
                         <div class="text-left leading-tight border-l border-slate-200 pl-3">
@@ -165,7 +138,7 @@ class AdminPanelProvider extends PanelProvider
                                 {{ $company->nama_perusahaan ?? "Al-Fatih Solution" }}
                             </div>
                             <div class="text-[10px] text-slate-500">
-                                {{ $isAdmin ? ($company->slogan ?? "Software House & IT Solution") : "Area Anggota & Layanan" }}
+                                {{ $company->slogan ?? "Software House & IT Solution" }}
                             </div>
                         </div>
 
@@ -175,13 +148,11 @@ class AdminPanelProvider extends PanelProvider
                                 <x-heroicon-o-globe-alt class="w-4 h-4 text-indigo-600" />
                                 <span>Lihat Website</span>
                             </a>
-                            @if($isAdmin)
-                                <a href="{{ url("/berita") }}" target="_blank"
-                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
-                                    <x-heroicon-o-newspaper class="w-4 h-4 text-blue-600" />
-                                    <span>Blog Publik</span>
-                                </a>
-                            @endif
+                            <a href="{{ url("/berita") }}" target="_blank"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
+                                <x-heroicon-o-newspaper class="w-4 h-4 text-blue-600" />
+                                <span>Blog Publik</span>
+                            </a>
                         </div>
                     </div>
                 ')
