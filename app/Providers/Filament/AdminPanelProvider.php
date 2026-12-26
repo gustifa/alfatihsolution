@@ -396,6 +396,15 @@ class AdminPanelProvider extends PanelProvider
                             .fi-user-menu {
                                 flex-shrink: 0 !important;
                             }
+
+                            /* Ruang bawah agar tabel/pagination tidak tertutup bottom nav mobile */
+                            body.has-afs-bottom-nav .fi-main {
+                                padding-bottom: 5.25rem !important;
+                            }
+
+                            body.has-afs-bottom-nav .fi-no {
+                                bottom: 4.75rem !important;
+                            }
                         }
 
                         @media (max-width: 380px) {
@@ -440,7 +449,14 @@ class AdminPanelProvider extends PanelProvider
                     return '<style id="alfatih-filament-admin-css">' . $css . '</style>';
                 }
             )
-            // 4. SweetAlert2 Global Listener
+            // 4. Mobile Bottom Navigation Bar (Di-include dari Blade View Terpisah)
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn (): string => view('filament.components.mobile-bottom-nav', [
+                    'isAdmin' => $this->isAdminUser(),
+                ])->render()
+            )
+            // 5. SweetAlert2 Global Listener
             ->renderHook(
                 PanelsRenderHook::BODY_END,
                 fn (): string => Blade::render('
