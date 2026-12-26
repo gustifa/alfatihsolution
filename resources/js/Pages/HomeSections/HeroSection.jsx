@@ -103,7 +103,7 @@ export default function HeroSection({ company, onOpenTracking }) {
           <motion.a
             whileHover={{ y: -3, scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
-            href="#kontak"
+            href="/#kontak"
             className="w-full sm:w-auto px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-blue-600/30 transition-colors flex items-center justify-center gap-2"
           >
             Pesan Layanan / Konsultasi &rarr;
@@ -115,11 +115,11 @@ export default function HeroSection({ company, onOpenTracking }) {
             onClick={onOpenTracking}
             className="w-full sm:w-auto px-8 py-4 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold text-sm rounded-2xl shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>🛠️</span> Cek Status Nota Servis
+            <span aria-hidden="true">🛠️</span> Cek Status Nota Servis
           </motion.button>
         </motion.div>
 
-        {/* 4 Pilar Kartu Layanan Unggulan (Stagger Reveal + Hover Lift) */}
+        {/* 4 Pilar Kartu Layanan Unggulan */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto mt-16 pt-10 border-t border-slate-200">
           {pillarCards.map((card, idx) => (
             <motion.div
@@ -137,12 +137,15 @@ export default function HeroSection({ company, onOpenTracking }) {
               }}
               className="group p-5 rounded-2xl bg-white border border-slate-200/80 text-left shadow-sm hover:shadow-lg hover:shadow-blue-500/10 hover:border-blue-200 transition-colors"
             >
-              <span className="text-2xl mb-1.5 inline-block group-hover:scale-110 transition-transform">
+              <span
+                aria-hidden="true"
+                className="text-2xl mb-1.5 inline-block group-hover:scale-110 transition-transform"
+              >
                 {card.icon}
               </span>
-              <h4 className="font-bold text-slate-900 text-sm group-hover:text-blue-600 transition-colors">
+              <h2 className="font-bold text-slate-900 text-sm group-hover:text-blue-600 transition-colors">
                 {card.title}
-              </h4>
+              </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">{card.desc}</p>
             </motion.div>
           ))}

@@ -20,6 +20,9 @@ export default function MobileSuperAppHero({
   const [searchQuery, setSearchQuery] = useState("");
   const [logoError, setLogoError] = useState(false);
 
+  const companyName = company?.nama || "Al-Fatih Solution";
+  const companySlogan = company?.slogan || "Software House & IT Solution";
+  const whatsappNumber = company?.whatsapp || "6281234567890";
   const logoUrl = resolveLogoUrl(company?.logo);
 
   useEffect(() => {
@@ -47,24 +50,24 @@ export default function MobileSuperAppHero({
           {logoUrl && !logoError ? (
             <img
               src={logoUrl}
-              alt={company.nama}
+              alt={companyName}
               onError={() => setLogoError(true)}
               className="w-8 h-8 rounded-lg object-contain bg-white p-1 border border-slate-200 shrink-0"
             />
           ) : (
             <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0">
-              AF
+              {companyName.slice(0, 2).toUpperCase()}
             </div>
           )}
           <span className="font-extrabold text-base text-slate-900 truncate">
-            {company.nama}
+            {companyName}
           </span>
         </div>
 
         <a
-          href={`https://wa.me/${company.whatsapp}?text=Halo%20Admin%20${encodeURIComponent(company.nama)},%20saya%20butuh%20bantuan`}
+          href={`https://wa.me/${whatsappNumber}?text=Halo%20Admin%20${encodeURIComponent(companyName)},%20saya%20butuh%20bantuan`}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           className="shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 shadow-xs active:scale-95 transition"
         >
           <span>Bantuan</span>
@@ -77,7 +80,7 @@ export default function MobileSuperAppHero({
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="relative shrink-0">
             <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-500 text-white font-bold text-xs flex items-center justify-center shadow-sm">
-              {user ? user.name.slice(0, 2).toUpperCase() : "AF"}
+              {user?.name ? user.name.slice(0, 2).toUpperCase() : "AF"}
             </div>
             <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white" />
           </div>
@@ -86,7 +89,7 @@ export default function MobileSuperAppHero({
               {getGreeting()}
             </p>
             <p className="text-sm font-extrabold text-slate-900 truncate mt-1">
-              {user ? user.name : "Sahabat Al-Fatih"}
+              {user?.name || "Sahabat Al-Fatih"}
             </p>
           </div>
         </div>
@@ -102,7 +105,7 @@ export default function MobileSuperAppHero({
         </a>
       </div>
 
-      {/* 3. Search Bar ("Apa yang Anda butuhkan?") */}
+      {/* 3. Search Bar */}
       <form onSubmit={handleSearch} className="mb-4">
         <div className="relative">
           <input
@@ -124,21 +127,19 @@ export default function MobileSuperAppHero({
         </div>
       </form>
 
-      {/* 4. Kartu Utama Berborder Gradasi (Grid 3x2 + Strip Aktivitas) */}
+      {/* 4. Kartu Utama Berborder Gradasi */}
       <div className="rounded-2xl p-[1.5px] bg-gradient-to-r from-emerald-500 via-teal-500 to-blue-600 shadow-sm mb-5">
         <div className="bg-white rounded-[14.5px] overflow-hidden">
-          {/* Header Strip Status */}
           <div className="bg-gradient-to-r from-emerald-500 via-teal-500 to-blue-600 px-3.5 py-2 flex items-center justify-between text-white text-[11px] font-semibold">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
               Status Layanan • Aktif
             </span>
-            <span className="text-[10px] opacity-90">{company.slogan}</span>
+            <span className="text-[10px] opacity-90">{companySlogan}</span>
           </div>
 
-          {/* Grid 6 Menu Cepat */}
           <div className="grid grid-cols-3 gap-y-4 gap-x-2 px-3 pt-4 pb-3 text-center">
-            <a href="#layanan" className="flex flex-col items-center gap-1.5 group">
+            <a href="/#layanan" className="flex flex-col items-center gap-1.5 group">
               <span className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center group-active:scale-95 transition">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -152,7 +153,7 @@ export default function MobileSuperAppHero({
             <button
               type="button"
               onClick={onOpenTracking}
-              className="flex flex-col items-center gap-1.5 group"
+              className="flex flex-col items-center gap-1.5 group cursor-pointer"
             >
               <span className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center group-active:scale-95 transition">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -164,7 +165,7 @@ export default function MobileSuperAppHero({
               </span>
             </button>
 
-            <a href="#produk" className="flex flex-col items-center gap-1.5 group">
+            <a href="/#produk" className="flex flex-col items-center gap-1.5 group">
               <span className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-active:scale-95 transition">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
@@ -175,7 +176,7 @@ export default function MobileSuperAppHero({
               </span>
             </a>
 
-            <a href="#portofolio" className="flex flex-col items-center gap-1.5 group">
+            <a href="/#portofolio" className="flex flex-col items-center gap-1.5 group">
               <span className="w-11 h-11 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center group-active:scale-95 transition">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
@@ -197,7 +198,7 @@ export default function MobileSuperAppHero({
               </span>
             </Link>
 
-            <a href="#kontak" className="flex flex-col items-center gap-1.5 group">
+            <a href="/#kontak" className="flex flex-col items-center gap-1.5 group">
               <span className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center group-active:scale-95 transition">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
@@ -209,7 +210,6 @@ export default function MobileSuperAppHero({
             </a>
           </div>
 
-          {/* Baris Aktivitas Anda (persis pola referensi) */}
           <div className="border-t border-slate-100 px-3.5 py-2.5 bg-slate-50/70">
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs font-bold text-slate-800">
@@ -239,7 +239,7 @@ export default function MobileSuperAppHero({
         </div>
       </div>
 
-      {/* 5. Media dan Informasi (Horizontal Swipe Carousel) */}
+      {/* 5. Media dan Informasi */}
       {posts.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-2.5">
@@ -267,7 +267,7 @@ export default function MobileSuperAppHero({
                   </h3>
                 </div>
                 <div className="mt-3 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-300">
-                  <span>{company.nama}</span>
+                  <span>{companyName}</span>
                   <span className="text-sky-300 font-semibold">Baca &rarr;</span>
                 </div>
               </Link>

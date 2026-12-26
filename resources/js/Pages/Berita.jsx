@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import Swal from 'sweetalert2';
 import Navbar from '@/Components/Navbar';
@@ -7,18 +7,40 @@ import PostThumbnail from '@/Components/PostThumbnail';
 import MobileBottomNav from './HomeSections/MobileBottomNav';
 import TrackingModal from './HomeSections/TrackingModal';
 
+async function parseJsonSafely(res) {
+    const text = await res.text();
+    try {
+        return JSON.parse(text);
+    } catch {
+        return null;
+    }
+}
+
+function formatPostDate(dateValue) {
+    if (!dateValue) return '';
+    const parsed = new Date(dateValue);
+    if (Number.isNaN(parsed.getTime())) return '';
+    return parsed.toLocaleDateString('id-ID', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+    });
+}
+
 export default function Berita({ posts, categories = [], filters = {} }) {
     const { profil, auth } = usePage().props;
     const namaPerusahaan = profil?.nama || 'Al-Fatih Solution';
     const isAuthenticated = Boolean(auth?.user);
 
-    // Mendukung format paginasi Laravel (posts.data) maupun array biasa
     const dataBerita = posts?.data || (Array.isArray(posts) ? posts : []);
     const paginationLinks = posts?.links || [];
 
     const [searchQuery, setSearchQuery] = useState(filters?.q || '');
 
-    // State Modal & Tracking Servis (untuk tombol tengah MobileBottomNav)
+    useEffect(() => {
+        setSearchQuery(filters?.q || '');
+    }, [filters?.q]);
+
     const [modalTracking, setModalTracking] = useState(false);
     const [noTiket, setNoTiket] = useState('');
     const [loadingTrack, setLoadingTrack] = useState(false);
@@ -49,13 +71,14 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    Accept: 'application/json',
                     'X-CSRF-TOKEN': token,
                 },
                 body: JSON.stringify({ no_tiket: noTiket.trim() }),
             });
 
-            const json = await res.json();
-            if (res.ok) {
+            const json = await parseJsonSafely(res);
+            if (res.ok && json?.data) {
                 setTrackResult(json.data);
                 Swal.fire({
                     icon: 'success',
@@ -69,12 +92,12 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                     icon: 'error',
                     title: 'Tidak Ditemukan',
                     text:
-                        json.message ||
+                        json?.message ||
                         'Nomor tiket tidak terdaftar dalam sistem data kami.',
                     confirmButtonColor: '#2563eb',
                 });
             }
-        } catch (err) {
+        } catch {
             Swal.fire({
                 icon: 'error',
                 title: 'Gangguan Server',
@@ -91,7 +114,7 @@ export default function Berita({ posts, categories = [], filters = {} }) {
         router.get(
             '/berita',
             {
-                q: searchQuery || undefined,
+                q: searchQuery.trim() || undefined,
                 kategori: filters?.kategori || undefined,
                 unggulan: filters?.unggulan ? '1' : undefined,
                 tersimpan: isAuthenticated && filters?.tersimpan ? '1' : undefined,
@@ -105,7 +128,7 @@ export default function Berita({ posts, categories = [], filters = {} }) {
             '/berita',
             {
                 kategori: slug || undefined,
-                q: searchQuery || undefined,
+                q: searchQuery.trim() || undefined,
                 unggulan: filters?.unggulan ? '1' : undefined,
                 tersimpan: isAuthenticated && filters?.tersimpan ? '1' : undefined,
             },
@@ -119,7 +142,7 @@ export default function Berita({ posts, categories = [], filters = {} }) {
             {
                 unggulan: filters?.unggulan ? undefined : '1',
                 kategori: filters?.kategori || undefined,
-                q: searchQuery || undefined,
+                q: searchQuery.trim() || undefined,
             },
             { preserveState: true, replace: true }
         );
@@ -133,7 +156,7 @@ export default function Berita({ posts, categories = [], filters = {} }) {
             {
                 tersimpan: filters?.tersimpan ? undefined : '1',
                 kategori: filters?.kategori || undefined,
-                q: searchQuery || undefined,
+                q: searchQuery.trim() || undefined,
             },
             { preserveState: true, replace: true }
         );
@@ -159,11 +182,9 @@ export default function Berita({ posts, categories = [], filters = {} }) {
         <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 pb-24 lg:pb-0">
             <Head title={`Blog, Tutorial & Artikel IT | ${namaPerusahaan}`} />
 
-            {/* Navbar Dinamis */}
             <Navbar />
 
             <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
-                {/* Header Halaman Blog */}
                 <div className="mb-10 text-center">
                     <span className="inline-block px-3.5 py-1 text-xs font-bold tracking-wider text-blue-600 uppercase bg-blue-100 rounded-full mb-3">
                         Pusat Edukasi & Wawasan IT
@@ -176,16 +197,14 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                     </p>
                 </div>
 
-                {/* Bar Pencarian & Filter Kategori */}
                 <div className="mb-10 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
-                    {/* Tab Kategori */}
                     <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
                         <button
                             type="button"
                             onClick={() =>
                                 router.get(
                                     '/berita',
-                                    { q: searchQuery || undefined },
+                                    { q: searchQuery.trim() || undefined },
                                     { preserveState: true, replace: true }
                                 )
                             }
@@ -241,7 +260,6 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                         ))}
                     </div>
 
-                    {/* Form Pencarian */}
                     <form onSubmit={handleSearch} className="flex items-center gap-2">
                         <input
                             type="text"
@@ -259,12 +277,12 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                     </form>
                 </div>
 
-                {/* Daftar Kartu Artikel */}
                 {dataBerita.length > 0 ? (
                     <>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                             {dataBerita.map((post) => {
                                 const tanggalTerbit = post.published_at || post.created_at;
+                                const formattedDate = formatPostDate(tanggalTerbit);
                                 const viewsCount = Number(post.views_count || 0);
                                 const likesCount = Number(post.likes_count || 0);
                                 const commentsCount = Number(post.comments_count || 0);
@@ -274,7 +292,6 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                                         key={post.id}
                                         className="bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col border border-slate-200/80 group"
                                     >
-                                        {/* Thumbnail Artikel dengan Fallback Gradient Estetik */}
                                         <Link
                                             href={`/berita/${post.slug || post.id}`}
                                             className="relative h-52 overflow-hidden bg-slate-900 block"
@@ -300,19 +317,14 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                                             </div>
                                         </Link>
 
-                                        {/* Isi Ringkasan Artikel */}
                                         <div className="p-6 flex flex-col flex-grow">
                                             <div className="flex items-center flex-wrap gap-2 text-xs text-slate-500 font-medium mb-3">
-                                                <time dateTime={tanggalTerbit}>
-                                                    {new Date(tanggalTerbit).toLocaleDateString('id-ID', {
-                                                        year: 'numeric',
-                                                        month: 'long',
-                                                        day: 'numeric',
-                                                    })}
-                                                </time>
+                                                {formattedDate && (
+                                                    <time dateTime={tanggalTerbit}>{formattedDate}</time>
+                                                )}
                                                 {post.author?.name && (
                                                     <>
-                                                        <span>•</span>
+                                                        {formattedDate && <span>•</span>}
                                                         <span>{post.author.name}</span>
                                                     </>
                                                 )}
@@ -334,7 +346,6 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                                                 {getRingkasan(post)}
                                             </p>
 
-                                            {/* Metrik Engagement + Tombol Baca */}
                                             <div className="mt-auto pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                                                 <Link
                                                     href={`/berita/${post.slug || post.id}`}
@@ -390,7 +401,6 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                             })}
                         </div>
 
-                        {/* Navigasi Halaman (Pagination) */}
                         {paginationLinks.length > 3 && (
                             <nav
                                 aria-label="Pagination"
@@ -421,7 +431,6 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                         )}
                     </>
                 ) : (
-                    /* Empty State Jika Belum Ada Artikel atau Pencarian Kosong */
                     <div className="text-center py-20 bg-white rounded-2xl shadow-sm border border-slate-200/80">
                         <svg
                             className="w-16 h-16 mx-auto text-slate-300 mb-4"
@@ -462,10 +471,8 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                 )}
             </main>
 
-            {/* Footer Terpadu (Lengkap dengan Link Legal AdSense) */}
             <Footer />
 
-            {/* Modal Lacak Servis untuk tombol tengah MobileBottomNav */}
             <TrackingModal
                 isOpen={modalTracking}
                 onClose={() => setModalTracking(false)}
@@ -476,7 +483,6 @@ export default function Berita({ posts, categories = [], filters = {} }) {
                 trackResult={trackResult}
             />
 
-            {/* Navigasi Bawah Mobile (< 1024px) */}
             <MobileBottomNav onOpenTracking={() => setModalTracking(true)} />
         </div>
     );

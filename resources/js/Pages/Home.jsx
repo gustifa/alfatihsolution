@@ -27,6 +27,26 @@ const sectionReveal = {
   },
 };
 
+function formatPostDate(dateValue) {
+  if (!dateValue) return "";
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+async function parseJsonSafely(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 export default function Home({
   profil = null,
   services = [],
@@ -35,7 +55,6 @@ export default function Home({
   testimonials = [],
   posts = [],
 }) {
-  // Normalisasi Data Profil Perusahaan (termasuk logo dinamis dari Filament)
   const company = {
     nama: profil?.nama || "Al-Fatih Solution",
     slogan: profil?.slogan || "Software House & IT Solution",
@@ -55,16 +74,13 @@ export default function Home({
     whatsapp: profil?.whatsapp_admin || "6281234567890",
   };
 
-  // State UI & Navigasi
   const [mobileMenu, setMobileMenu] = useState(false);
   const [modalTracking, setModalTracking] = useState(false);
 
-  // State Tracking Servis
   const [noTiket, setNoTiket] = useState("");
   const [loadingTrack, setLoadingTrack] = useState(false);
   const [trackResult, setTrackResult] = useState(null);
 
-  // State Formulir Konsultasi & Pesanan
   const [formOrder, setFormOrder] = useState({
     nama_klien: "",
     no_whatsapp: "",
@@ -73,7 +89,6 @@ export default function Home({
   });
   const [loadingOrder, setLoadingOrder] = useState(false);
 
-  // Handler Cek Tiket Servis dengan SweetAlert2
   const handleCheckTicket = async (e) => {
     e.preventDefault();
 
@@ -99,13 +114,14 @@ export default function Home({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Accept: "application/json",
           "X-CSRF-TOKEN": token,
         },
         body: JSON.stringify({ no_tiket: noTiket.trim() }),
       });
 
-      const json = await res.json();
-      if (res.ok) {
+      const json = await parseJsonSafely(res);
+      if (res.ok && json?.data) {
         setTrackResult(json.data);
         Swal.fire({
           icon: "success",
@@ -119,12 +135,12 @@ export default function Home({
           icon: "error",
           title: "Tidak Ditemukan",
           text:
-            json.message ||
+            json?.message ||
             "Nomor tiket tidak terdaftar dalam sistem data kami.",
           confirmButtonColor: "#2563eb",
         });
       }
-    } catch (err) {
+    } catch {
       Swal.fire({
         icon: "error",
         title: "Gangguan Server",
@@ -136,7 +152,6 @@ export default function Home({
     }
   };
 
-  // Handler Submit Pesanan & Hubungkan ke WhatsApp dengan SweetAlert2
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
 
@@ -175,13 +190,14 @@ export default function Home({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Accept: "application/json",
           "X-CSRF-TOKEN": token,
         },
         body: JSON.stringify(formOrder),
       });
 
-      const data = await res.json();
-      if (data.redirect_wa) {
+      const data = await parseJsonSafely(res);
+      if (res.ok && data?.redirect_wa) {
         Swal.fire({
           icon: "success",
           title: "Berhasil!",
@@ -198,10 +214,17 @@ export default function Home({
         });
 
         setTimeout(() => {
-          window.open(data.redirect_wa, "_blank");
+          window.open(data.redirect_wa, "_blank", "noopener,noreferrer");
         }, 1000);
+      } else {
+        Swal.fire({
+          icon: "error",
+          title: "Pengiriman Gagal",
+          text: data?.message || "Periksa kembali data formulir Anda.",
+          confirmButtonColor: "#2563eb",
+        });
       }
-    } catch (err) {
+    } catch {
       Swal.fire({
         icon: "error",
         title: "Pengiriman Gagal",
@@ -217,14 +240,12 @@ export default function Home({
     <div className="min-h-screen bg-slate-50 text-slate-800 antialiased selection:bg-blue-600 selection:text-white relative pb-20 lg:pb-0">
       <Head title={`${company.nama} - ${company.slogan}`} />
 
-      {/* 0. Tampilan Mobile Super-App (< 1024px) */}
       <MobileSuperAppHero
         company={company}
         posts={posts}
         onOpenTracking={() => setModalTracking(true)}
       />
 
-      {/* 1 & 2. Header + Hero Section Khusus Desktop (>= 1024px) */}
       <div className="hidden lg:block">
         <Header
           company={company}
@@ -240,7 +261,6 @@ export default function Home({
         />
       </div>
 
-      {/* 3. Seksi Layanan Jasa */}
       <motion.div
         variants={sectionReveal}
         initial="hidden"
@@ -255,7 +275,6 @@ export default function Home({
         />
       </motion.div>
 
-      {/* 4. Seksi Portofolio Proyek */}
       <motion.div
         variants={sectionReveal}
         initial="hidden"
@@ -265,7 +284,6 @@ export default function Home({
         <PortfoliosSection portfolios={portfolios} />
       </motion.div>
 
-      {/* 5. Seksi Katalog Modul Ajar & Produk IT */}
       <motion.div
         variants={sectionReveal}
         initial="hidden"
@@ -275,7 +293,6 @@ export default function Home({
         <ProductsSection products={products} company={company} />
       </motion.div>
 
-      {/* 6. Seksi Artikel & Tutorial Terbaru (Internal Linking SEO & AdSense) */}
       {posts.length > 0 && (
         <section id="blog" className="py-20 bg-white border-t border-slate-100">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -311,68 +328,72 @@ export default function Home({
             </motion.div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {posts.map((post, idx) => (
-                <motion.article
-                  key={post.id}
-                  initial={{ opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.45, delay: idx * 0.1 }}
-                  className="group bg-slate-50 rounded-2xl overflow-hidden border border-slate-200/80 hover:bg-white hover:border-blue-200 hover:shadow-xl hover:shadow-blue-500/10 hover:-translate-y-1.5 transition-all duration-300 flex flex-col"
-                >
-                  <Link
-                    href={`/berita/${post.slug}`}
-                    className="block aspect-video bg-slate-900 overflow-hidden"
+              {posts.map((post, idx) => {
+                const formattedDate = formatPostDate(post.published_at || post.created_at);
+                const plainText = (post.content || "").replace(/<[^>]+>/g, "");
+
+                return (
+                  <motion.article
+                    key={post.id}
+                    initial={{ opacity: 0, y: 24 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.15 }}
+                    transition={{ duration: 0.45, delay: idx * 0.1 }}
+                    className="group bg-slate-50 rounded-2xl overflow-hidden border border-slate-200/80 hover:bg-white hover:border-blue-200 hover:shadow-xl hover:shadow-blue-500/10 hover:-translate-y-1.5 transition-all duration-300 flex flex-col"
                   >
-                    <PostThumbnail
-                      image={post.featured_image}
-                      title={post.title}
-                      category={post.category?.name}
-                      companyName={company.nama}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  </Link>
-                  <div className="p-6 flex-1 flex flex-col">
-                    <div className="flex items-center gap-2 text-xs text-slate-500 mb-3">
-                      {post.category && (
-                        <span className="px-2.5 py-0.5 bg-blue-100 text-blue-700 font-medium rounded-md">
-                          {post.category.name}
-                        </span>
-                      )}
-                      <span>•</span>
-                      <time>
-                        {new Date(post.published_at || post.created_at).toLocaleDateString("id-ID", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </time>
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
-                      <Link href={`/berita/${post.slug}`}>{post.title}</Link>
-                    </h3>
-                    <p className="text-sm text-slate-600 line-clamp-3 mb-4 flex-1">
-                      {post.meta_description ||
-                        post.content.replace(/<[^>]+>/g, "").slice(0, 130) + "..."}
-                    </p>
                     <Link
                       href={`/berita/${post.slug}`}
-                      className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 mt-auto"
+                      className="block aspect-video bg-slate-900 overflow-hidden"
                     >
-                      <span>Baca Selengkapnya</span>
-                      <span className="inline-block group-hover:translate-x-1 transition-transform">
-                        →
-                      </span>
+                      <PostThumbnail
+                        image={post.featured_image}
+                        title={post.title}
+                        category={post.category?.name}
+                        companyName={company.nama}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
                     </Link>
-                  </div>
-                </motion.article>
-              ))}
+                    <div className="p-6 flex-1 flex flex-col">
+                      <div className="flex items-center gap-2 text-xs text-slate-500 mb-3">
+                        {post.category && (
+                          <span className="px-2.5 py-0.5 bg-blue-100 text-blue-700 font-medium rounded-md">
+                            {post.category.name}
+                          </span>
+                        )}
+                        {formattedDate && (
+                          <>
+                            <span>•</span>
+                            <time dateTime={post.published_at || post.created_at}>
+                              {formattedDate}
+                            </time>
+                          </>
+                        )}
+                      </div>
+                      <h3 className="text-lg font-bold text-slate-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
+                        <Link href={`/berita/${post.slug}`}>{post.title}</Link>
+                      </h3>
+                      <p className="text-sm text-slate-600 line-clamp-3 mb-4 flex-1">
+                        {post.meta_description ||
+                          (plainText.slice(0, 130) + (plainText.length > 130 ? "..." : ""))}
+                      </p>
+                      <Link
+                        href={`/berita/${post.slug}`}
+                        className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 mt-auto"
+                      >
+                        <span>Baca Selengkapnya</span>
+                        <span className="inline-block group-hover:translate-x-1 transition-transform">
+                          →
+                        </span>
+                      </Link>
+                    </div>
+                  </motion.article>
+                );
+              })}
             </div>
           </div>
         </section>
       )}
 
-      {/* 7. Seksi Ulasan & Testimoni Klien */}
       <motion.div
         variants={sectionReveal}
         initial="hidden"
@@ -382,7 +403,6 @@ export default function Home({
         <TestimonialsSection testimonials={testimonials} />
       </motion.div>
 
-      {/* 8. Formulir Pemesanan & Kontak Konsultasi */}
       <motion.div
         variants={sectionReveal}
         initial="hidden"
@@ -399,10 +419,8 @@ export default function Home({
         />
       </motion.div>
 
-      {/* 9. Footer Terpadu (Lengkap dengan Link Legalitas AdSense) */}
       <Footer />
 
-      {/* 10. Tombol Mengambang WhatsApp (Disesuaikan posisinya agar tidak bertumpuk dengan Bottom Nav di Mobile) */}
       <motion.a
         initial={{ scale: 0, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -411,7 +429,7 @@ export default function Home({
         whileTap={{ scale: 0.95 }}
         href={`https://wa.me/${company.whatsapp}?text=Halo%20Admin%20${encodeURIComponent(company.nama)},%20saya%20ingin%20konsultasi%20layanan`}
         target="_blank"
-        rel="noreferrer"
+        rel="noopener noreferrer"
         className="fixed bottom-24 lg:bottom-6 right-4 lg:right-6 z-40 w-13 h-13 lg:w-14 lg:h-14 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-xl shadow-emerald-500/30 transition-colors"
         title="Hubungi Admin via WhatsApp"
       >
@@ -421,10 +439,8 @@ export default function Home({
         </svg>
       </motion.a>
 
-      {/* 11. Tombol Menggulung ke Atas (Scroll to Top) */}
       <ScrollToTop />
 
-      {/* 12. Modal Interaktif Lacak Servis */}
       <TrackingModal
         isOpen={modalTracking}
         onClose={() => setModalTracking(false)}
@@ -435,7 +451,6 @@ export default function Home({
         trackResult={trackResult}
       />
 
-      {/* 13. Navigasi Bawah Ala Mobile Super-App (< 1024px) */}
       <MobileBottomNav onOpenTracking={() => setModalTracking(true)} />
     </div>
   );

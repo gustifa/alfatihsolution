@@ -19,17 +19,22 @@ use Inertia\Inertia;
 
 class PublicController extends Controller
 {
-    private function normalizeStorageUrl(?string $raw, ?string $fallback = null): ?string
+    private function normalizeStorageUrl(mixed $raw, ?string $fallback = null): ?string
     {
-        if (empty($raw)) {
+        if (empty($raw) || ! is_string($raw)) {
             return $fallback;
         }
 
-        if (str_starts_with($raw, ['http://', 'https://'])) {
-            return $raw;
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return $fallback;
         }
 
-        $clean = ltrim($raw, '/');
+        if (preg_match('#^https?://#i', $trimmed)) {
+            return $trimmed;
+        }
+
+        $clean = ltrim($trimmed, '/');
         if (str_starts_with($clean, 'storage/')) {
             return asset($clean);
         }

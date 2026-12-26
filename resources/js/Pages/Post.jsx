@@ -1,54 +1,77 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 
-export default function Post({ post }) {
-    // Format tanggal ke dalam bahasa Indonesia
-    const formattedDate = new Date(post.published_at || post.created_at).toLocaleDateString('id-ID', {
+function resolveImageUrl(raw) {
+    if (!raw) return null;
+    if (/^https?:\/\//i.test(raw)) return raw;
+    const clean = String(raw).replace(/^\/+/, '');
+    if (clean.startsWith('storage/')) return `/${clean}`;
+    return `/storage/${clean}`;
+}
+
+function formatDateId(raw) {
+    if (!raw) return '';
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleDateString('id-ID', {
         year: 'numeric',
         month: 'long',
-        day: 'numeric'
+        day: 'numeric',
     });
+}
+
+export default function Post({ post }) {
+    const { props } = usePage();
+    const namaPerusahaan = props?.profil?.nama || 'Al-Fatih Solution';
+    const formattedDate = formatDateId(post?.published_at || post?.created_at);
+    const imageUrl = resolveImageUrl(post?.featured_image);
+    const authorName = post?.author?.name || `Tim Redaksi ${namaPerusahaan}`;
 
     return (
         <div className="max-w-4xl mx-auto px-4 py-8">
-            {/* Meta tags SEO dinamis yang diambil dari database */}
-            <Head>
-                <title>{post.meta_title || post.title}</title>
-                <meta name="description" content={post.meta_description || ''} />
-                <meta name="keywords" content={post.meta_keywords || ''} />
-            </Head>
+            <Head title={`${post?.meta_title || post?.title || 'Artikel'} | ${namaPerusahaan}`} />
 
-            <nav className="mb-8">
-                <Link href="/" className="text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-2">
+            <nav className="mb-8 flex items-center gap-4 text-sm">
+                <Link href="/" className="text-blue-600 hover:text-blue-800 hover:underline">
                     &larr; Kembali ke Beranda
+                </Link>
+                <Link href="/berita" className="text-slate-600 hover:text-slate-900 hover:underline">
+                    Semua Artikel
                 </Link>
             </nav>
 
             <article className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                {post.featured_image && (
+                {imageUrl && (
                     <div className="w-full h-[400px] bg-gray-100 overflow-hidden">
-                        <img 
-                            src={`/storage/${post.featured_image}`} 
-                            alt={post.title} 
+                        <img
+                            src={imageUrl}
+                            alt={post?.title || namaPerusahaan}
                             className="w-full h-full object-contain"
                         />
                     </div>
                 )}
-                
+
                 <div className="p-8">
                     <header className="mb-8 border-b pb-6">
-                        <h1 className="text-4xl font-bold text-gray-900 mb-4">{post.title}</h1>
-                        <div className="flex items-center text-gray-500 text-sm">
-                            <span>Ditulis oleh <strong className="text-gray-700">{post.author.name}</strong></span>
-                            <span className="mx-2">•</span>
-                            <span>{formattedDate}</span>
+                        <h1 className="text-4xl font-bold text-gray-900 mb-4">{post?.title}</h1>
+                        <div className="flex items-center text-gray-500 text-sm flex-wrap gap-1">
+                            <span>
+                                Ditulis oleh <strong className="text-gray-700">{authorName}</strong>
+                            </span>
+                            {formattedDate && (
+                                <>
+                                    <span className="mx-2">•</span>
+                                    <time dateTime={post?.published_at || post?.created_at}>
+                                        {formattedDate}
+                                    </time>
+                                </>
+                            )}
                         </div>
                     </header>
 
-                    {/* Menggunakan dangerouslySetInnerHTML karena teks dari Filament berupa tag HTML (Rich Text Editor) */}
-                    <div 
+                    <div
                         className="text-gray-800 text-lg leading-relaxed space-y-4"
-                        dangerouslySetInnerHTML={{ __html: post.content }}
+                        dangerouslySetInnerHTML={{ __html: post?.content || '' }}
                     />
                 </div>
             </article>

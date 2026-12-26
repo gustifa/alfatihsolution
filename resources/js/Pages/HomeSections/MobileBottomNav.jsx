@@ -5,8 +5,10 @@ export default function MobileBottomNav({ onOpenTracking }) {
   const { url, props } = usePage();
   const isLoggedIn = Boolean(props?.auth?.user);
 
-  const isHome = url === "/" || url.startsWith("/#");
-  const isBlog = url.startsWith("/berita");
+  const cleanPath = (url || "/").split("#")[0].split("?")[0];
+  const isHome = cleanPath === "/";
+  const isBlog = cleanPath.startsWith("/berita");
+  const isSaved = cleanPath.startsWith("/tersimpan");
 
   return (
     <nav
@@ -17,6 +19,7 @@ export default function MobileBottomNav({ onOpenTracking }) {
         {/* 1. Beranda */}
         <Link
           href="/"
+          aria-current={isHome ? "page" : undefined}
           className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition ${
             isHome
               ? "text-blue-600 font-bold"
@@ -44,9 +47,9 @@ export default function MobileBottomNav({ onOpenTracking }) {
         <button
           type="button"
           onClick={onOpenTracking}
-          className="flex flex-col items-center justify-center -mt-6 group"
+          className="flex flex-col items-center justify-center -mt-6 group cursor-pointer"
         >
-          <span className="w-13 h-13 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/35 border-4 border-white flex items-center justify-center group-active:scale-95 transition">
+          <span className="w-14 h-14 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/35 border-4 border-white flex items-center justify-center group-active:scale-95 transition">
             <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
             </svg>
@@ -59,6 +62,7 @@ export default function MobileBottomNav({ onOpenTracking }) {
         {/* 4. Artikel / Blog */}
         <Link
           href="/berita"
+          aria-current={isBlog ? "page" : undefined}
           className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition ${
             isBlog
               ? "text-blue-600 font-bold"
@@ -71,16 +75,33 @@ export default function MobileBottomNav({ onOpenTracking }) {
           <span>Artikel</span>
         </Link>
 
-        {/* 5. Profil / Portal */}
-        <a
-          href="/admin"
-          className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-500 hover:text-blue-600 transition"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
-          <span>{isLoggedIn ? "Profil" : "Masuk"}</span>
-        </a>
+        {/* 5. Tersimpan / Portal Admin */}
+        {isLoggedIn ? (
+          <Link
+            href="/tersimpan"
+            aria-current={isSaved ? "page" : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition ${
+              isSaved
+                ? "text-blue-600 font-bold"
+                : "text-slate-500 font-medium hover:text-slate-800"
+            }`}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+            </svg>
+            <span>Tersimpan</span>
+          </Link>
+        ) : (
+          <a
+            href="/admin"
+            className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium text-slate-500 hover:text-blue-600 transition"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            <span>Masuk</span>
+          </a>
+        )}
       </div>
     </nav>
   );

@@ -6,29 +6,39 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     @php
-        $pageProps = $page['props'] ?? [];
+        $pageProps = is_array($page['props'] ?? null) ? $page['props'] : [];
         $post = $pageProps['post'] ?? null;
         $profil = is_array($pageProps['profil'] ?? null) ? $pageProps['profil'] : [];
         $seo = is_array($pageProps['seo'] ?? null) ? $pageProps['seo'] : [];
 
-        $namaPerusahaan = $profil['nama'] ?? 'Al-Fatih Solution';
-        $sloganPerusahaan = $profil['slogan'] ?? 'Software House & IT Solution - Pembuatan Web, Aplikasi, Modul Ajar & Servis IT';
-        $logoUrl = $profil['logo'] ?? asset('images/logo.png');
-        $faviconUrl = $profil['favicon'] ?? ($profil['logo'] ?? asset('favicon.ico'));
+        $namaPerusahaan = is_string($profil['nama'] ?? null) && $profil['nama'] !== ''
+            ? $profil['nama']
+            : 'Al-Fatih Solution';
+        $sloganPerusahaan = is_string($profil['slogan'] ?? null) && $profil['slogan'] !== ''
+            ? $profil['slogan']
+            : 'Software House & IT Solution - Pembuatan Web, Aplikasi, Modul Ajar & Servis IT';
 
-        $normalizeMediaUrl = function (?string $raw) use ($logoUrl): string {
-            if (empty($raw)) {
-                return $logoUrl;
+        $normalizeMediaUrl = function (mixed $raw, ?string $fallback = null): ?string {
+            if (! is_string($raw)) {
+                return $fallback;
             }
-            if (str_starts_with($raw, ['http://', 'https://'])) {
-                return $raw;
+            $trimmed = trim($raw);
+            if ($trimmed === '') {
+                return $fallback;
             }
-            $clean = ltrim($raw, '/');
+            if (preg_match('#^https?://#i', $trimmed)) {
+                return $trimmed;
+            }
+            $clean = ltrim($trimmed, '/');
             if (str_starts_with($clean, 'storage/')) {
                 return asset($clean);
             }
             return asset('storage/' . $clean);
         };
+
+        $defaultLogo = asset('images/logo.png');
+        $logoUrl = $normalizeMediaUrl($profil['logo'] ?? null, $defaultLogo) ?? $defaultLogo;
+        $faviconUrl = $normalizeMediaUrl($profil['favicon'] ?? null, $logoUrl) ?? $logoUrl;
 
         if ($post) {
             $rawTitle = is_array($post)
@@ -40,24 +50,26 @@
                 ? ($post['meta_description'] ?? '')
                 : ($post->meta_description ?? '');
             $rawContent = is_array($post) ? ($post['content'] ?? '') : ($post->content ?? '');
-            $ogDesc = $rawDesc ?: \Illuminate\Support\Str::limit(strip_tags($rawContent), 155);
+            $ogDesc = $rawDesc ?: \Illuminate\Support\Str::limit(strip_tags((string) $rawContent), 155);
 
             $metaKeywords = is_array($post)
                 ? ($post['meta_keywords'] ?? '')
                 : ($post->meta_keywords ?? '');
 
             $imgRaw = is_array($post) ? ($post['featured_image'] ?? null) : ($post->featured_image ?? null);
-            $ogImage = $normalizeMediaUrl($imgRaw);
+            $ogImage = $normalizeMediaUrl($imgRaw, $logoUrl) ?? $logoUrl;
             $ogType = 'article';
         } elseif (!empty($seo)) {
             $ogTitle = $seo['title'] ?? $namaPerusahaan;
             $ogDesc = $seo['description'] ?? $sloganPerusahaan;
             $metaKeywords = $seo['keywords'] ?? 'software house, pembuatan web, modul ajar, servis it';
-            $ogImage = $normalizeMediaUrl($seo['image'] ?? null);
+            $ogImage = $normalizeMediaUrl($seo['image'] ?? null, $logoUrl) ?? $logoUrl;
             $ogType = $seo['type'] ?? 'website';
         } else {
             $ogTitle = $namaPerusahaan . ' - ' . $sloganPerusahaan;
-            $ogDesc = $profil['hero_subtitle'] ?? $sloganPerusahaan;
+            $ogDesc = is_string($profil['hero_subtitle'] ?? null) && $profil['hero_subtitle'] !== ''
+                ? $profil['hero_subtitle']
+                : $sloganPerusahaan;
             $metaKeywords = 'al-fatih solution, software house, pembuatan website, aplikasi sekolah, modul ajar, servis komputer';
             $ogImage = $logoUrl;
             $ogType = 'website';

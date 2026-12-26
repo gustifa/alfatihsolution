@@ -12,6 +12,25 @@ import TrackingModal from "./HomeSections/TrackingModal";
 import ScrollToTop from "./HomeSections/ScrollToTop";
 import { fadeInUp, staggerContainer } from "@/Components/Animations";
 
+async function parseJsonSafely(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function buildStorageUrl(raw, baseUrl, fallback) {
+  if (!raw) return fallback;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const clean = String(raw).replace(/^\/+/, "");
+  if (clean.startsWith("storage/")) {
+    return `${baseUrl}/${clean}`;
+  }
+  return `${baseUrl}/storage/${clean}`;
+}
+
 export default function BeritaDetail({
   post,
   relatedPosts = [],
@@ -35,13 +54,11 @@ export default function BeritaDetail({
   const [currentUrl, setCurrentUrl] = useState(fullUrl);
   const [copied, setCopied] = useState(false);
 
-  // State Modal & Tracking Servis (untuk tombol tengah MobileBottomNav)
   const [modalTracking, setModalTracking] = useState(false);
   const [noTiket, setNoTiket] = useState("");
   const [loadingTrack, setLoadingTrack] = useState(false);
   const [trackResult, setTrackResult] = useState(null);
 
-  // Engagement state
   const [liked, setLiked] = useState(Boolean(isLiked ?? post?.is_liked));
   const [likesCount, setLikesCount] = useState(Number(post?.likes_count || 0));
   const [likeLoading, setLikeLoading] = useState(false);
@@ -53,8 +70,10 @@ export default function BeritaDetail({
   const [engagementNotice, setEngagementNotice] = useState(null);
 
   useEffect(() => {
-    setCurrentUrl(window.location.href);
-  }, []);
+    setCurrentUrl(
+      typeof window !== "undefined" ? window.location.href : fullUrl
+    );
+  }, [url, fullUrl]);
 
   useEffect(() => {
     setLiked(Boolean(isLiked ?? post?.is_liked));
@@ -125,13 +144,14 @@ export default function BeritaDetail({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Accept: "application/json",
           "X-CSRF-TOKEN": token,
         },
         body: JSON.stringify({ no_tiket: noTiket.trim() }),
       });
 
-      const json = await res.json();
-      if (res.ok) {
+      const json = await parseJsonSafely(res);
+      if (res.ok && json?.data) {
         setTrackResult(json.data);
         Swal.fire({
           icon: "success",
@@ -145,12 +165,12 @@ export default function BeritaDetail({
           icon: "error",
           title: "Tidak Ditemukan",
           text:
-            json.message ||
+            json?.message ||
             "Nomor tiket tidak terdaftar dalam sistem data kami.",
           confirmButtonColor: "#2563eb",
         });
       }
-    } catch (err) {
+    } catch {
       Swal.fire({
         icon: "error",
         title: "Gangguan Server",
@@ -183,11 +203,11 @@ export default function BeritaDetail({
         return;
       }
 
-      if (!res.ok) {
+      const data = await parseJsonSafely(res);
+      if (!res.ok || !data) {
         throw new Error("Gagal memperbarui status suka.");
       }
 
-      const data = await res.json();
       setLiked(Boolean(data.liked));
       if (typeof data.likes_count === "number") {
         setLikesCount(data.likes_count);
@@ -222,11 +242,11 @@ export default function BeritaDetail({
         return;
       }
 
-      if (!res.ok) {
+      const data = await parseJsonSafely(res);
+      if (!res.ok || !data) {
         throw new Error("Gagal memperbarui simpan artikel.");
       }
 
-      const data = await res.json();
       setBookmarked(Boolean(data.bookmarked));
       showEngagementNotice(
         data.bookmarked
@@ -242,8 +262,10 @@ export default function BeritaDetail({
   };
 
   const rawDate = post?.published_at || post?.created_at;
-  const tanggalFormat = rawDate
-    ? new Date(rawDate).toLocaleDateString("id-ID", {
+  const parsedDate = rawDate ? new Date(rawDate) : null;
+  const hasValidDate = parsedDate && !Number.isNaN(parsedDate.getTime());
+  const tanggalFormat = hasValidDate
+    ? parsedDate.toLocaleDateString("id-ID", {
         weekday: "long",
         year: "numeric",
         month: "long",
@@ -251,14 +273,15 @@ export default function BeritaDetail({
       })
     : "";
 
+  const fallbackLogo = profil.logo || `${baseUrl}/images/logo.png`;
   const hasFeaturedImage = Boolean(post?.featured_image);
-  const gambarThumbnail = hasFeaturedImage
-    ? post.featured_image.startsWith("http")
-      ? post.featured_image
-      : `${baseUrl}/storage/${post.featured_image}`
-    : profil.logo || `${baseUrl}/images/logo.png`;
+  const gambarThumbnail = buildStorageUrl(
+    post?.featured_image,
+    baseUrl,
+    fallbackLogo
+  );
 
-  const logoPublisher = profil.logo || `${baseUrl}/images/logo.png`;
+  const logoPublisher = fallbackLogo;
 
   const metaDeskripsi =
     post?.meta_description ||
@@ -297,7 +320,7 @@ export default function BeritaDetail({
     headline: post?.meta_title || post?.title,
     description: metaDeskripsi,
     image: [gambarThumbnail],
-    datePublished: rawDate ? new Date(rawDate).toISOString() : undefined,
+    datePublished: hasValidDate ? parsedDate.toISOString() : undefined,
     dateModified: post?.updated_at
       ? new Date(post.updated_at).toISOString()
       : undefined,
@@ -408,10 +431,16 @@ export default function BeritaDetail({
     });
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(currentUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+  const handleCopyLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(currentUrl);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      showEngagementNotice("Gagal menyalin tautan secara otomatis.");
+    }
   };
 
   const handleNativeShare = async () => {
@@ -449,7 +478,6 @@ export default function BeritaDetail({
       <Navbar />
 
       <main className="max-w-4xl mx-auto mt-8 px-4 sm:px-6 lg:px-8 pb-20">
-        {/* Breadcrumb Visual */}
         <nav aria-label="Breadcrumb" className="mb-4 text-xs text-gray-500 flex items-center gap-2 flex-wrap">
           <Link href="/" className="hover:text-blue-600 transition">Beranda</Link>
           <span>/</span>
@@ -473,12 +501,11 @@ export default function BeritaDetail({
           variants={fadeInUp}
           className="bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100"
         >
-          {/* Header Artikel */}
           {hasFeaturedImage ? (
             <div className="h-64 sm:h-96 w-full bg-slate-900 relative group">
               <img
                 src={gambarThumbnail}
-                alt={post?.title}
+                alt={post?.title || namaPerusahaan}
                 className="w-full h-full object-cover opacity-90 transition-transform duration-700 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/45 to-transparent"></div>
@@ -556,15 +583,16 @@ export default function BeritaDetail({
             </div>
           )}
 
-          {/* Info Penulis, Tanggal, Waktu Baca & Metrik */}
           <div className="px-6 sm:px-10 py-4 border-b border-gray-100 bg-gray-50 flex flex-wrap gap-4 md:gap-6 items-center justify-between text-xs sm:text-sm text-gray-600 font-medium">
             <div className="flex flex-wrap gap-4 md:gap-6 items-center">
-              <div className="flex items-center">
-                <svg className="w-4 h-4 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <time dateTime={rawDate}>{tanggalFormat}</time>
-              </div>
+              {tanggalFormat && (
+                <div className="flex items-center">
+                  <svg className="w-4 h-4 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <time dateTime={rawDate}>{tanggalFormat}</time>
+                </div>
+              )}
 
               <div className="flex items-center gap-1.5">
                 <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -601,7 +629,6 @@ export default function BeritaDetail({
             </div>
           </div>
 
-          {/* Isi Konten Artikel */}
           <div className="p-6 sm:p-10">
             <div className="my-4 text-center overflow-hidden" aria-label="Advertisement" />
 
@@ -624,7 +651,6 @@ export default function BeritaDetail({
 
             <div className="my-8 text-center overflow-hidden" aria-label="Advertisement" />
 
-            {/* Soft CTA */}
             <div className="mt-8 p-6 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <h4 className="text-base font-bold text-slate-900">
@@ -642,7 +668,6 @@ export default function BeritaDetail({
               </Link>
             </div>
 
-            {/* Tag Artikel */}
             {post?.tags && post.tags.length > 0 && (
               <div className="mt-8 pt-6 border-t border-gray-100 flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-gray-500 mr-2">
@@ -659,7 +684,6 @@ export default function BeritaDetail({
               </div>
             )}
 
-            {/* AKSI ENGAGEMENT (LIKE & BOOKMARK) + BAGIKAN ARTIKEL */}
             <div className="mt-8 pt-8 border-t border-gray-100">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -710,7 +734,7 @@ export default function BeritaDetail({
                     <a
                       href={`https://api.whatsapp.com/send?text=${encodeURIComponent((post?.title || "") + "\n\n" + currentUrl)}`}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       title="Bagikan ke WhatsApp"
                       className="w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center transition-all hover:scale-110 shadow-sm"
                     >
@@ -722,7 +746,7 @@ export default function BeritaDetail({
                     <a
                       href={`https://t.me/share/url?url=${encodeURIComponent(currentUrl)}&text=${encodeURIComponent(post?.title || "")}`}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       title="Bagikan ke Telegram"
                       className="w-10 h-10 rounded-xl bg-sky-500 hover:bg-sky-600 text-white flex items-center justify-center transition-all hover:scale-110 shadow-sm"
                     >
@@ -734,7 +758,7 @@ export default function BeritaDetail({
                     <a
                       href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(currentUrl)}`}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       title="Bagikan ke Facebook"
                       className="w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition-all hover:scale-110 shadow-sm"
                     >
@@ -746,7 +770,7 @@ export default function BeritaDetail({
                     <a
                       href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(currentUrl)}&text=${encodeURIComponent(post?.title || "")}`}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       title="Bagikan ke X"
                       className="w-10 h-10 rounded-xl bg-neutral-900 hover:bg-black text-white flex items-center justify-center transition-all hover:scale-110 shadow-sm"
                     >
@@ -758,7 +782,7 @@ export default function BeritaDetail({
                     <a
                       href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(currentUrl)}`}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       title="Bagikan ke LinkedIn"
                       className="w-10 h-10 rounded-xl bg-[#0A66C2] hover:bg-[#084e96] text-white flex items-center justify-center transition-all hover:scale-110 shadow-sm"
                     >
@@ -820,7 +844,6 @@ export default function BeritaDetail({
               </AnimatePresence>
             </div>
 
-            {/* KOMENTAR & DISKUSI */}
             {post?.slug && (
               <CommentSection
                 postSlug={post.slug}
@@ -832,7 +855,6 @@ export default function BeritaDetail({
           </div>
         </motion.article>
 
-        {/* SECTION POSTINGAN TERKAIT */}
         {relatedPosts && relatedPosts.length > 0 && (
           <div className="mt-16">
             <div className="flex items-center justify-between mb-8">
@@ -921,7 +943,6 @@ export default function BeritaDetail({
       <Footer />
       <ScrollToTop />
 
-      {/* Modal Lacak Servis untuk tombol tengah MobileBottomNav */}
       <TrackingModal
         isOpen={modalTracking}
         onClose={() => setModalTracking(false)}
@@ -932,7 +953,6 @@ export default function BeritaDetail({
         trackResult={trackResult}
       />
 
-      {/* Navigasi Bawah Mobile (< 1024px) */}
       <MobileBottomNav onOpenTracking={() => setModalTracking(true)} />
     </div>
   );
