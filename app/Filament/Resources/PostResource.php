@@ -33,7 +33,9 @@ use Filament\Tables\Table;
 use FilamentTiptapEditor\Enums\TiptapOutput;
 use FilamentTiptapEditor\TiptapEditor;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
@@ -144,12 +146,17 @@ class PostResource extends Resource
                                             ? $baseSlug . '-' . strtolower(Str::random(4))
                                             : $baseSlug;
 
+                                        $featuredImage = $withImages ? ($result['featured_image'] ?? null) : null;
+                                        if ($featuredImage) {
+                                            static::applyDomainWatermarkToStoragePath($featuredImage);
+                                        }
+
                                         $post = Post::create([
                                             'author_id' => auth()->id(),
                                             'title' => $result['title'],
                                             'slug' => $uniqueSlug,
                                             'content' => $result['content'],
-                                            'featured_image' => $withImages ? ($result['featured_image'] ?? null) : null,
+                                            'featured_image' => $featuredImage,
                                             'meta_title' => $result['title'],
                                             'meta_description' => $result['meta_description'],
                                             'meta_keywords' => $data['keywords'] ?? '',
@@ -295,6 +302,12 @@ class PostResource extends Resource
                                             ? $service->generateForDraftWithOptions($targetPost, $forceThumb, $maxInline, $styleOptions)
                                             : $service->generateForDraft($targetPost, $forceThumb, $maxInline);
 
+                                        foreach (($result['created_paths'] ?? []) as $createdPath) {
+                                            if (is_string($createdPath) && $createdPath !== '') {
+                                                static::applyDomainWatermarkToStoragePath($createdPath);
+                                            }
+                                        }
+
                                         if (! empty($result['featured_image'])) {
                                             $thumbPath = is_array($result['featured_image'])
                                                 ? $result['featured_image']
@@ -325,7 +338,7 @@ class PostResource extends Resource
 
                                         Notification::make()
                                             ->title("{$createdCount} Gambar Berhasil Dibuat!")
-                                            ->body('Thumbnail & ilustrasi sudah diisikan ke form. Klik Simpan / Save Changes untuk menyimpan ke database.')
+                                            ->body('Thumbnail & ilustrasi sudah diisikan ke form dengan watermark domain. Klik Simpan / Save Changes untuk menyimpan ke database.')
                                             ->success()
                                             ->send();
                                     } catch (Exception $e) {
@@ -614,7 +627,17 @@ class PostResource extends Resource
                                     ->imageResizeTargetHeight('675')
                                     ->imageResizeUpscale(false)
                                     ->maxSize(8192)
-                                    ->helperText('Otomatis dikompres ke rasio 16:9 (1200x675px) agar loading cepat.'),
+                                    ->saveUploadedFileUsing(function (TemporaryUploadedFile $file): string {
+                                        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+                                        $safeExt = in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? $ext : 'jpg';
+                                        $path = 'posts/thumbnails/' . Str::uuid() . '.' . $safeExt;
+
+                                        Storage::disk('public')->put($path, file_get_contents($file->getRealPath()));
+                                        static::applyDomainWatermarkToStoragePath($path);
+
+                                        return $path;
+                                    })
+                                    ->helperText('Otomatis dikompres ke 1200x675px dan diberi watermark domain saat diunggah manual.'),
 
                                 Select::make('category_id')
                                     ->label('Kategori')
@@ -664,6 +687,130 @@ class PostResource extends Resource
                     ])->columnSpan(1),
                 ]),
             ]);
+    }
+
+    /**
+     * Menempelkan badge watermark nama domain pada file di disk 'public' secara aman (idempotent).
+     */
+    public static function applyDomainWatermarkToStoragePath(string $relativePath): bool
+    {
+        $disk = Storage::disk('public');
+        $normalizedPath = ltrim(preg_replace('#^/?storage/#', '', $relativePath), '/');
+
+        if ($normalizedPath === '' || ! $disk->exists($normalizedPath)) {
+            return false;
+        }
+
+        if (! function_exists('imagecreatefromstring') || ! function_exists('imagecreatetruecolor')) {
+            Log::warning('Watermark dilewati: ekstensi PHP GD tidak aktif.', ['path' => $normalizedPath]);
+
+            return false;
+        }
+
+        $binary = $disk->get($normalizedPath);
+        if (! is_string($binary) || $binary === '') {
+            return false;
+        }
+
+        $cacheKey = 'afs_wm_' . md5($normalizedPath . ':' . sha1($binary));
+        if (cache()->has($cacheKey)) {
+            return true;
+        }
+
+        $image = @imagecreatefromstring($binary);
+        if (! $image) {
+            return false;
+        }
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+
+        if ($width < 200 || $height < 120) {
+            imagedestroy($image);
+
+            return false;
+        }
+
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: '';
+        $watermarkText = ($host === '' || str_contains($host, 'localhost') || $host === '127.0.0.1')
+            ? 'alfatihsolution.com'
+            : strtolower($host);
+
+        $font = 5;
+        $rawW = imagefontwidth($font) * strlen($watermarkText);
+        $rawH = imagefontheight($font);
+
+        $txtCanvas = imagecreatetruecolor($rawW, $rawH);
+        imagesavealpha($txtCanvas, true);
+        $transparent = imagecolorallocatealpha($txtCanvas, 0, 0, 0, 127);
+        imagefill($txtCanvas, 0, 0, $transparent);
+        $white = imagecolorallocate($txtCanvas, 248, 250, 252);
+        imagestring($txtCanvas, $font, 0, 0, $watermarkText, $white);
+
+        $scale = max(1.35, min(2.0, round($width / 640, 2)));
+        $scaledTextW = (int) round($rawW * $scale);
+        $scaledTextH = (int) round($rawH * $scale);
+
+        $accentWidth = max(4, (int) round(6 * ($scale / 1.5)));
+        $padX = (int) round(14 * ($scale / 1.5));
+        $padY = (int) round(8 * ($scale / 1.5));
+        $marginX = max(18, (int) round($width * 0.02));
+        $marginY = max(44, (int) round($height * 0.075));
+
+        $boxW = $accentWidth + ($padX * 2) + $scaledTextW;
+        $boxH = ($padY * 2) + $scaledTextH;
+
+        $x1 = max(0, $width - $boxW - $marginX);
+        $y1 = max(0, $height - $boxH - $marginY);
+        $x2 = min($width - 1, $x1 + $boxW);
+        $y2 = min($height - 1, $y1 + $boxH);
+
+        imagealphablending($image, true);
+
+        // Latar badge gelap semi-transparan (lebih lembut dari sebelumnya)
+        $bgColor = imagecolorallocatealpha($image, 15, 23, 42, 48);
+        // Strip aksen tipis di sisi kiri badge (tanpa border kotak penuh)
+        $accentColor = imagecolorallocatealpha($image, 56, 189, 248, 24);
+
+        imagefilledrectangle($image, $x1, $y1, $x2, $y2, $bgColor);
+        imagefilledrectangle($image, $x1, $y1, min($x2, $x1 + $accentWidth), $y2, $accentColor);
+
+        imagecopyresampled(
+            $image,
+            $txtCanvas,
+            $x1 + $accentWidth + $padX,
+            $y1 + $padY,
+            0,
+            0,
+            $scaledTextW,
+            $scaledTextH,
+            $rawW,
+            $rawH
+        );
+        imagedestroy($txtCanvas);
+
+        $ext = strtolower(pathinfo($normalizedPath, PATHINFO_EXTENSION));
+        ob_start();
+        match ($ext) {
+            'png' => imagepng($image, null, 8),
+            'webp' => function_exists('imagewebp') ? imagewebp($image, null, 88) : imagejpeg($image, null, 88),
+            default => imagejpeg($image, null, 88),
+        };
+        $output = ob_get_clean();
+        imagedestroy($image);
+
+        if (! is_string($output) || $output === '') {
+            return false;
+        }
+
+        $disk->put($normalizedPath, $output);
+        cache()->put(
+            'afs_wm_' . md5($normalizedPath . ':' . sha1($output)),
+            true,
+            now()->addDays(30)
+        );
+
+        return true;
     }
 
     /**
