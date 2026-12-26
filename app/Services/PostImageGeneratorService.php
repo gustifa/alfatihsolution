@@ -184,6 +184,27 @@ class PostImageGeneratorService
     }
 
     /**
+     * Menormalisasi nama model (menghapus prefix vendor seperti `google/` untuk endpoint native).
+     */
+    protected function normalizeModelName(string $model, string $driver): string
+    {
+        $clean = trim($model);
+        if ($clean === '') {
+            return '';
+        }
+
+        if ($driver !== 'callOpenAiImagesGenerations') {
+            foreach (['models/', 'google/'] as $prefix) {
+                if (str_starts_with(strtolower($clean), $prefix)) {
+                    $clean = substr($clean, strlen($prefix));
+                }
+            }
+        }
+
+        return trim($clean);
+    }
+
+    /**
      * Menemukan seluruh kandidat host & kredensial aktif dari DB / config.
      */
     protected function discoverImageHosts(): array
@@ -330,28 +351,34 @@ class PostImageGeneratorService
             $targets[] = [
                 'base_url' => (string) $cached['base_url'],
                 'driver' => (string) $cached['driver'],
-                'model' => (string) $cached['model'],
+                'model' => $this->normalizeModelName((string) $cached['model'], (string) $cached['driver']),
             ];
         }
 
-        $isGemini = in_array($provider, ['gemini', 'google', 'vertex', 'imagen'], true)
-            || str_contains($modelLower, 'gemini')
-            || str_contains($modelLower, 'imagen')
-            || str_contains($explicitBase, 'generativelanguage.googleapis.com')
-            || str_starts_with($apiKey, 'AIza');
+        $hasVendorPrefix = str_contains($modelLower, '/') && ! str_starts_with($modelLower, 'models/');
 
         $isOpenRouter = $provider === 'openrouter'
             || str_contains($explicitBase, 'openrouter.ai')
-            || str_starts_with($apiKey, 'sk-or-');
+            || str_starts_with($apiKey, 'sk-or-')
+            || ($hasVendorPrefix && str_starts_with($modelLower, 'google/'));
+
+        $isGemini = ! $isOpenRouter && (
+            in_array($provider, ['gemini', 'google', 'vertex', 'imagen'], true)
+            || str_contains($modelLower, 'gemini')
+            || str_contains($modelLower, 'imagen')
+            || str_contains($explicitBase, 'generativelanguage.googleapis.com')
+            || str_starts_with($apiKey, 'AIza')
+        );
 
         $openaiConfigBase = rtrim((string) config('services.openai.base_url', 'https://api.openai.com'), '/');
-        $isOpenAiCompatible = in_array($provider, ['openai', 'openrouter', 'together', 'fireworks', 'groq', 'custom'], true)
+        $isOpenAiCompatible = $isOpenRouter
+            || in_array($provider, ['openai', 'together', 'fireworks', 'groq', 'custom'], true)
             || str_contains($explicitBase, 'openai.com')
             || str_contains($explicitBase, '/v1')
             || str_starts_with($apiKey, 'sk-')
             || (! $isGemini && ! $isOpenRouter);
 
-        // 2. Gemini / Imagen: utamakan model hasil ListModels, lalu model eksplisit jika memang model gambar
+        // 2. Gemini / Imagen: utamakan model hasil ListModels, lalu model eksplisit ternormalisasi
         if ($isGemini) {
             $geminiBases = array_values(array_unique(array_filter([
                 $explicitBase,
@@ -365,17 +392,19 @@ class PostImageGeneratorService
                     $targets[] = [
                         'base_url' => $baseUrl,
                         'driver' => $dm['driver'],
-                        'model' => $dm['name'],
+                        'model' => $this->normalizeModelName($dm['name'], $dm['driver']),
                     ];
                 }
 
                 if ($model !== '' && (str_contains($modelLower, 'imagen') || str_contains($modelLower, 'image'))) {
+                    $driver = str_contains($modelLower, 'imagen')
+                        ? 'callImagenPredict'
+                        : 'callGeminiGenerateContentImage';
+
                     $targets[] = [
                         'base_url' => $baseUrl,
-                        'driver' => str_contains($modelLower, 'imagen')
-                            ? 'callImagenPredict'
-                            : 'callGeminiGenerateContentImage',
-                        'model' => $model,
+                        'driver' => $driver,
+                        'model' => $this->normalizeModelName($model, $driver),
                     ];
                 }
 
@@ -384,7 +413,10 @@ class PostImageGeneratorService
                     $targets[] = [
                         'base_url' => $baseUrl,
                         'driver' => 'callGeminiGenerateContentImage',
-                        'model' => (string) (config('services.gemini.image_model') ?: 'gemini-2.5-flash-image'),
+                        'model' => $this->normalizeModelName(
+                            (string) (config('services.gemini.image_model') ?: 'gemini-2.5-flash-image'),
+                            'callGeminiGenerateContentImage'
+                        ),
                     ];
                 }
             }
@@ -395,12 +427,12 @@ class PostImageGeneratorService
             $targets[] = [
                 'base_url' => $explicitBase !== '' ? $explicitBase : 'https://openrouter.ai/api',
                 'driver' => 'callOpenAiImagesGenerations',
-                'model' => $model !== '' ? $model : 'openai/gpt-image-1',
+                'model' => $model !== '' ? $model : 'google/gemini-2.5-flash-image',
             ];
         }
 
         // 4. OpenAI-compatible
-        if ($isOpenAiCompatible) {
+        if ($isOpenAiCompatible && ! $isOpenRouter) {
             $openAiBases = array_values(array_unique(array_filter([
                 $explicitBase,
                 $openaiConfigBase,
@@ -419,6 +451,9 @@ class PostImageGeneratorService
         // Deduplikasi urutan eksekusi
         $unique = [];
         foreach ($targets as $t) {
+            if ($t['model'] === '') {
+                continue;
+            }
             $key = $t['base_url'] . '|' . $t['driver'] . '|' . $t['model'];
             if (! isset($unique[$key])) {
                 $unique[$key] = $t;
@@ -473,6 +508,12 @@ class PostImageGeneratorService
         });
 
         foreach ($usableCandidates as $host) {
+            // Lewati cepat jika host sedang dalam cooldown auth/quota panjang
+            if (Cache::has('img_host_auth_fail:' . $host['id'])) {
+                $errors[] = "{$host['id']}: dilewati (API key tidak valid / cooldown).";
+                continue;
+            }
+
             $targets = $this->resolveExecutionTargets($host);
             $hostSucceeded = false;
 
@@ -493,6 +534,7 @@ class PostImageGeneratorService
                         Cache::put('img_host_ok:' . $host['id'], $driver, now()->addMinutes(20));
                         Cache::put('img_endpoint_ok:' . $host['id'], $target, now()->addMinutes(30));
                         Cache::forget('img_host_fail:' . $host['id']);
+                        Cache::forget('img_host_auth_fail:' . $host['id']);
                         $hostSucceeded = true;
                         return $targetPath;
                     }
@@ -500,16 +542,23 @@ class PostImageGeneratorService
                     $msg = $e->getMessage();
                     $errors[] = "{$host['id']} ({$driver} [{$target['model']}] @ {$target['base_url']}): {$msg}";
 
-                    // 404/400/405 pada satu model/endpoint: lanjut ke kandidat berikutnya pada host yang sama
+                    // API key tidak valid / unauthorized: beri cooldown panjang agar tidak mengulang di gambar berikutnya
                     if (
-                        str_contains($msg, 'HTTP 404')
-                        || str_contains($msg, 'HTTP 400')
-                        || str_contains($msg, 'HTTP 405')
+                        str_contains(strtolower($msg), 'api key not valid')
+                        || str_contains($msg, 'HTTP 401')
+                        || str_contains($msg, 'HTTP 403')
                     ) {
+                        Cache::put('img_host_auth_fail:' . $host['id'], true, now()->addMinutes(30));
+                        Cache::put('img_host_fail:' . $host['id'], true, now()->addMinutes(30));
+                        break;
+                    }
+
+                    // 404/405 pada satu model/endpoint: lanjut ke kandidat berikutnya pada host yang sama
+                    if (str_contains($msg, 'HTTP 404') || str_contains($msg, 'HTTP 405')) {
                         continue;
                     }
 
-                    // 401/403 (auth invalid) atau 429 (rate limit): beri cooldown host lalu pindah host
+                    // 429 (rate limit) atau error lain: beri cooldown host lalu pindah host
                     Cache::put('img_host_fail:' . $host['id'], true, now()->addMinutes(5));
                     break;
                 }
@@ -525,7 +574,7 @@ class PostImageGeneratorService
 
     protected function callImagenPredict(array $host, string $prompt): ?string
     {
-        $model = trim((string) ($host['model'] ?? ''));
+        $model = $this->normalizeModelName((string) ($host['model'] ?? ''), 'callImagenPredict');
         if ($model === '') {
             throw new \RuntimeException('HTTP 404 dari Imagen: tidak ada model Imagen yang tersedia.');
         }
@@ -551,9 +600,12 @@ class PostImageGeneratorService
 
     protected function callGeminiGenerateContentImage(array $host, string $prompt): ?string
     {
-        $model = trim((string) ($host['model'] ?? ''));
+        $model = $this->normalizeModelName((string) ($host['model'] ?? ''), 'callGeminiGenerateContentImage');
         if ($model === '' || str_contains(strtolower($model), 'imagen')) {
-            $model = (string) (config('services.gemini.image_model') ?: 'gemini-2.5-flash-image');
+            $model = $this->normalizeModelName(
+                (string) (config('services.gemini.image_model') ?: 'gemini-2.5-flash-image'),
+                'callGeminiGenerateContentImage'
+            );
         }
 
         $baseUrl = rtrim($host['base_url'] !== '' ? $host['base_url'] : 'https://generativelanguage.googleapis.com', '/');
