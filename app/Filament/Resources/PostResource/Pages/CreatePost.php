@@ -28,7 +28,7 @@ class CreatePost extends CreateRecord
             return;
         }
 
-        // 1. Thumbnail: kompresi & watermark (jika belum diproses)
+        // 1. Thumbnail: kompresi & watermark
         if (! empty($record->featured_image) && is_string($record->featured_image)) {
             $thumbPath = static::normalizePostsStoragePath($record->featured_image);
             if ($thumbPath) {
@@ -36,55 +36,55 @@ class CreatePost extends CreateRecord
             }
         }
 
-        // 2. Gambar di dalam konten (TiptapEditor): resize proporsional (tanpa crop) + watermark
+        // 2. Gambar di dalam konten (TiptapEditor): normalisasi /storage/ + resize proporsional + watermark
         $html = (string) ($record->content ?? '');
         if ($html === '') {
             return;
         }
 
-        $updatedHtml = $html;
         $hasChanges = false;
+        $processedPaths = [];
 
-        if (preg_match_all('/<img\b[^>]*\bsrc=["\']([^"\']+)["\'][^>]*>/i', $html, $matches, PREG_SET_ORDER)) {
-            $processedSrcs = [];
-
-            foreach ($matches as $match) {
-                $fullTag = $match[0];
-                $src = $match[1];
-
-                if (isset($processedSrcs[$src])) {
-                    continue;
-                }
-                $processedSrcs[$src] = true;
+        $updatedHtml = preg_replace_callback(
+            '/(<img\b[^>]*\bsrc=)(["\'])([^"\']+)(\2[^>]*>)/i',
+            function (array $matches) use (&$hasChanges, &$processedPaths): string {
+                [$fullMatch, $prefix, $quote, $src, $suffix] = $matches;
 
                 $relativePath = static::normalizePostsStoragePath($src);
                 if (! $relativePath) {
-                    continue;
+                    return $fullMatch;
                 }
 
-                $finalRelativePath = static::compressAndWatermarkImage(
-                    $relativePath,
-                    maxWidth: 1200,
-                    quality: 84
-                );
+                if (! isset($processedPaths[$relativePath])) {
+                    $processedPaths[$relativePath] = static::compressAndWatermarkImage(
+                        $relativePath,
+                        maxWidth: 1200,
+                        quality: 84
+                    ) ?? $relativePath;
+                }
 
-                if ($finalRelativePath && $finalRelativePath !== $relativePath) {
-                    $newSrc = str_replace($relativePath, $finalRelativePath, $src);
-                    $newTag = str_replace($src, $newSrc, $fullTag);
-                    $updatedHtml = str_replace($fullTag, $newTag, $updatedHtml);
+                $finalRelativePath = $processedPaths[$relativePath];
+                $expectedPublicSrc = '/storage/' . ltrim($finalRelativePath, '/');
+
+                if ($src !== $expectedPublicSrc) {
                     $hasChanges = true;
-                }
-            }
-        }
 
-        if ($hasChanges) {
+                    return $prefix . $quote . $expectedPublicSrc . $quote . $suffix;
+                }
+
+                return $fullMatch;
+            },
+            $html
+        );
+
+        if ($hasChanges && is_string($updatedHtml)) {
             $record->forceFill(['content' => $updatedHtml])->saveQuietly();
         }
     }
 
     protected static function normalizePostsStoragePath(string $src): ?string
     {
-        $clean = trim( strtok($src, '?') );
+        $clean = trim((string) strtok($src, '?'));
         $path = parse_url($clean, PHP_URL_PATH) ?: $clean;
         $path = ltrim($path, '/');
 
@@ -101,7 +101,6 @@ class CreatePost extends CreateRecord
 
     /**
      * Kompresi proporsional (menjaga rasio aspek) lalu delegasikan watermark ke PostResource.
-     * Mengembalikan path relatif final di disk 'public' (atau null jika gagal/tidak ada).
      */
     protected static function compressAndWatermarkImage(
         string $relativePath,
@@ -113,6 +112,8 @@ class CreatePost extends CreateRecord
         if (! $disk->exists($relativePath)) {
             return null;
         }
+
+        $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
 
         if (function_exists('imagecreatefromstring') && function_exists('imagecreatetruecolor')) {
             $binary = $disk->get($relativePath);
@@ -127,7 +128,6 @@ class CreatePost extends CreateRecord
                     $newHeight = max(1, (int) round($height * ($maxWidth / $width)));
 
                     $resized = imagecreatetruecolor($newWidth, $newHeight);
-                    $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
 
                     if (in_array($ext, ['png', 'webp'], true)) {
                         imagealphablending($resized, false);
