@@ -1,4 +1,9 @@
 User-agent: *
+Allow: /
 Disallow: /admin
 Disallow: /login
+Disallow: /auth/
+Disallow: /tersimpan
+Disallow: /kiosk
+
 Sitemap: https://alfatihsolution.com/sitemap.xml

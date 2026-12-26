@@ -2,28 +2,46 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Service;
-use App\Models\Portfolio;
-use App\Models\Product;
-use App\Models\Testimonial;
-use App\Models\ServiceTicket;
-use App\Models\ConsultationOrder;
-use App\Models\Post;
 use App\Models\Category;
 use App\Models\CompanyProfile;
+use App\Models\ConsultationOrder;
+use App\Models\Portfolio;
+use App\Models\Post;
+use App\Models\Product;
+use App\Models\Service;
+use App\Models\ServiceTicket;
+use App\Models\Testimonial;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 class PublicController extends Controller
 {
-    private function getFormattedProfil()
+    private function normalizeStorageUrl(?string $raw, ?string $fallback = null): ?string
+    {
+        if (empty($raw)) {
+            return $fallback;
+        }
+
+        if (str_starts_with($raw, ['http://', 'https://'])) {
+            return $raw;
+        }
+
+        $clean = ltrim($raw, '/');
+        if (str_starts_with($clean, 'storage/')) {
+            return asset($clean);
+        }
+
+        return asset('storage/' . $clean);
+    }
+
+    private function getFormattedProfil(): array
     {
         $profil = CompanyProfile::first();
 
-        if (!$profil) {
+        if (! $profil) {
             return [
                 'nama' => 'Al-Fatih Solution',
                 'slogan' => 'Software House & IT Solution',
@@ -42,15 +60,16 @@ class PublicController extends Controller
         return [
             'nama' => $profil->nama_perusahaan,
             'slogan' => $profil->slogan,
-            'logo' => $profil->logo ? asset('storage/' . $profil->logo) : null,
-            'favicon' => $profil->favicon ? asset('storage/' . $profil->favicon) : null,
+            'logo' => $this->normalizeStorageUrl($profil->logo),
+            'favicon' => $this->normalizeStorageUrl($profil->favicon),
             'alamat' => $profil->alamat,
             'telepon' => $profil->telepon,
             'email' => $profil->email,
             'hero_tagline' => $profil->hero_tagline,
             'hero_title' => $profil->hero_title,
             'hero_subtitle' => $profil->hero_subtitle,
-            'whatsapp_admin' => $profil->whatsapp_admin ?: ($profil->telepon ? preg_replace('/[^0-9]/', '', $profil->telepon) : '6281234567890'),
+            'whatsapp_admin' => $profil->whatsapp_admin
+                ?: ($profil->telepon ? preg_replace('/[^0-9]/', '', $profil->telepon) : '6281234567890'),
         ];
     }
 
@@ -76,7 +95,7 @@ class PublicController extends Controller
                 ->where('status', 'published')
                 ->where(function ($q) {
                     $q->whereNull('published_at')
-                      ->orWhere('published_at', '<=', now());
+                        ->orWhere('published_at', '<=', now());
                 })
                 ->orderByRaw('COALESCE(published_at, created_at) DESC')
                 ->take(3)
@@ -96,7 +115,7 @@ class PublicController extends Controller
             ->where('status', 'published')
             ->where(function ($q) {
                 $q->whereNull('published_at')
-                  ->orWhere('published_at', '<=', now());
+                    ->orWhere('published_at', '<=', now());
             });
 
         if ($onlyFeatured) {
@@ -113,10 +132,11 @@ class PublicController extends Controller
         }
 
         if ($request->filled('q')) {
-            $search = $request->q;
+            $search = trim((string) $request->input('q'));
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'ilike', "%{$search}%")
-                  ->orWhere('content', 'ilike', "%{$search}%");
+                    ->orWhere('meta_description', 'ilike', "%{$search}%")
+                    ->orWhere('content', 'ilike', "%{$search}%");
             });
         }
 
@@ -154,9 +174,12 @@ class PublicController extends Controller
         $post = Post::with(['category', 'author', 'tags'])
             ->where('slug', $slug)
             ->where('status', 'published')
+            ->where(function ($q) {
+                $q->whereNull('published_at')
+                    ->orWhere('published_at', '<=', now());
+            })
             ->firstOrFail();
 
-        // Increment views_count dengan cooldown session (30 menit) agar tidak memicu hook saving
         if (Schema::hasTable('posts') && Schema::hasColumn('posts', 'views_count')) {
             $sessionKey = 'viewed_post_' . $post->id;
             $lastViewedAt = (int) session($sessionKey, 0);
@@ -173,9 +196,12 @@ class PublicController extends Controller
             }
         }
 
-        // Artikel terkait untuk memperkuat internal linking SEO & pageviews AdSense
         $relatedPosts = Post::with(['category', 'author'])
             ->where('status', 'published')
+            ->where(function ($q) {
+                $q->whereNull('published_at')
+                    ->orWhere('published_at', '<=', now());
+            })
             ->where('id', '!=', $post->id)
             ->when($post->category_id, fn ($q) => $q->where('category_id', $post->category_id))
             ->orderByRaw('COALESCE(published_at, created_at) DESC')
@@ -214,9 +240,10 @@ class PublicController extends Controller
 
         $metaTitle = ($post->meta_title ?: $post->title) . ' | ' . $profilData['nama'];
         $metaDesc = $post->meta_description ?: Str::limit(strip_tags($post->content), 155);
-        $metaImage = $post->featured_image
-            ? (str_starts_with($post->featured_image, 'http') ? $post->featured_image : asset('storage/' . $post->featured_image))
-            : ($profilData['logo'] ?? asset('images/default-berita.jpg'));
+        $metaImage = $this->normalizeStorageUrl(
+            $post->featured_image,
+            $profilData['logo'] ?? asset('images/default-berita.jpg')
+        );
 
         return Inertia::render('BeritaDetail', [
             'profil' => $profilData,
@@ -246,10 +273,10 @@ class PublicController extends Controller
         $request->validate(['no_tiket' => 'required|string']);
         $ticket = ServiceTicket::with('teknisi')->where('no_tiket', trim($request->no_tiket))->first();
 
-        if (!$ticket) {
+        if (! $ticket) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Nomor tiket ' . e($request->no_tiket) . ' tidak ditemukan dalam sistem.'
+                'message' => 'Nomor tiket ' . e($request->no_tiket) . ' tidak ditemukan dalam sistem.',
             ], 404);
         }
 
@@ -266,7 +293,7 @@ class PublicController extends Controller
                 'biaya' => 'Rp ' . number_format($ticket->total_biaya, 0, ',', '.'),
                 'status_bayar' => ucfirst($ticket->status_pembayaran),
                 'tanggal_masuk' => $ticket->tanggal_masuk ? $ticket->tanggal_masuk->format('d M Y - H:i') . ' WIB' : '-',
-            ]
+            ],
         ]);
     }
 
@@ -304,7 +331,7 @@ class PublicController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'redirect_wa' => "https://wa.me/{$targetWa}?text={$pesan}"
+            'redirect_wa' => "https://wa.me/{$targetWa}?text={$pesan}",
         ]);
     }
 }
