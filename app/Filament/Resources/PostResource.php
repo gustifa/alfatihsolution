@@ -148,7 +148,7 @@ class PostResource extends Resource
 
                                         $featuredImage = $withImages ? ($result['featured_image'] ?? null) : null;
                                         if ($featuredImage) {
-                                            static::applyDomainWatermarkToStoragePath($featuredImage);
+                                            static::compressAndWatermarkStoragePath($featuredImage, maxWidth: 1200, quality: 85);
                                         }
 
                                         $post = Post::create([
@@ -304,7 +304,7 @@ class PostResource extends Resource
 
                                         foreach (($result['created_paths'] ?? []) as $createdPath) {
                                             if (is_string($createdPath) && $createdPath !== '') {
-                                                static::applyDomainWatermarkToStoragePath($createdPath);
+                                                static::compressAndWatermarkStoragePath($createdPath, maxWidth: 1200, quality: 84);
                                             }
                                         }
 
@@ -338,7 +338,7 @@ class PostResource extends Resource
 
                                         Notification::make()
                                             ->title("{$createdCount} Gambar Berhasil Dibuat!")
-                                            ->body('Thumbnail & ilustrasi sudah diisikan ke form dengan watermark domain. Klik Simpan / Save Changes untuk menyimpan ke database.')
+                                            ->body('Thumbnail & ilustrasi sudah diisikan ke form dengan kompresi & watermark domain. Klik Simpan / Save Changes untuk menyimpan ke database.')
                                             ->success()
                                             ->send();
                                     } catch (Exception $e) {
@@ -633,7 +633,7 @@ class PostResource extends Resource
                                         $path = 'posts/thumbnails/' . Str::uuid() . '.' . $safeExt;
 
                                         Storage::disk('public')->put($path, file_get_contents($file->getRealPath()));
-                                        static::applyDomainWatermarkToStoragePath($path);
+                                        static::compressAndWatermarkStoragePath($path, maxWidth: 1200, quality: 85);
 
                                         return $path;
                                     })
@@ -690,10 +690,13 @@ class PostResource extends Resource
     }
 
     /**
-     * Menempelkan badge watermark nama domain pada file di disk 'public' secara aman (idempotent).
+     * Kompresi proporsional (menjaga rasio aspek) lalu menempelkan watermark domain.
      */
-    public static function applyDomainWatermarkToStoragePath(string $relativePath): bool
-    {
+    public static function compressAndWatermarkStoragePath(
+        string $relativePath,
+        int $maxWidth = 1200,
+        int $quality = 84
+    ): bool {
         $disk = Storage::disk('public');
         $normalizedPath = ltrim(preg_replace('#^/?storage/#', '', $relativePath), '/');
 
@@ -702,7 +705,7 @@ class PostResource extends Resource
         }
 
         if (! function_exists('imagecreatefromstring') || ! function_exists('imagecreatetruecolor')) {
-            Log::warning('Watermark dilewati: ekstensi PHP GD tidak aktif.', ['path' => $normalizedPath]);
+            Log::warning('Kompresi & watermark dilewati: ekstensi PHP GD tidak aktif.', ['path' => $normalizedPath]);
 
             return false;
         }
@@ -724,6 +727,26 @@ class PostResource extends Resource
 
         $width = imagesx($image);
         $height = imagesy($image);
+        $ext = strtolower(pathinfo($normalizedPath, PATHINFO_EXTENSION));
+
+        if ($width > $maxWidth) {
+            $newWidth = $maxWidth;
+            $newHeight = max(1, (int) round($height * ($maxWidth / $width)));
+            $resized = imagecreatetruecolor($newWidth, $newHeight);
+
+            if (in_array($ext, ['png', 'webp'], true)) {
+                imagealphablending($resized, false);
+                imagesavealpha($resized, true);
+                $transparent = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+                imagefilledrectangle($resized, 0, 0, $newWidth, $newHeight, $transparent);
+            }
+
+            imagecopyresampled($resized, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+            imagedestroy($image);
+            $image = $resized;
+            $width = $newWidth;
+            $height = $newHeight;
+        }
 
         if ($width < 200 || $height < 120) {
             imagedestroy($image);
@@ -767,9 +790,8 @@ class PostResource extends Resource
 
         imagealphablending($image, true);
 
-        // Latar badge gelap semi-transparan (lebih lembut dari sebelumnya)
+        // Latar badge gelap semi-transparan dengan strip aksen tipis di sisi kiri
         $bgColor = imagecolorallocatealpha($image, 15, 23, 42, 48);
-        // Strip aksen tipis di sisi kiri badge (tanpa border kotak penuh)
         $accentColor = imagecolorallocatealpha($image, 56, 189, 248, 24);
 
         imagefilledrectangle($image, $x1, $y1, $x2, $y2, $bgColor);
@@ -789,12 +811,11 @@ class PostResource extends Resource
         );
         imagedestroy($txtCanvas);
 
-        $ext = strtolower(pathinfo($normalizedPath, PATHINFO_EXTENSION));
         ob_start();
         match ($ext) {
             'png' => imagepng($image, null, 8),
-            'webp' => function_exists('imagewebp') ? imagewebp($image, null, 88) : imagejpeg($image, null, 88),
-            default => imagejpeg($image, null, 88),
+            'webp' => function_exists('imagewebp') ? imagewebp($image, null, $quality) : imagejpeg($image, null, $quality),
+            default => imagejpeg($image, null, $quality),
         };
         $output = ob_get_clean();
         imagedestroy($image);
@@ -811,6 +832,14 @@ class PostResource extends Resource
         );
 
         return true;
+    }
+
+    /**
+     * Alias kompatibilitas untuk pemanggilan watermark saja.
+     */
+    public static function applyDomainWatermarkToStoragePath(string $relativePath): bool
+    {
+        return static::compressAndWatermarkStoragePath($relativePath, maxWidth: 1200, quality: 84);
     }
 
     /**

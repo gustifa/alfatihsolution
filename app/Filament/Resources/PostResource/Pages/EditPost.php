@@ -16,4 +16,11 @@ class EditPost extends EditRecord
             Actions\DeleteAction::make(),
         ];
     }
+
+    protected function afterSave(): void
+    {
+        if ($this->record->wasChanged(['featured_image', 'content'])) {
+            CreatePost::applyWatermarksToRecord($this->record);
+        }
+    }
 }
