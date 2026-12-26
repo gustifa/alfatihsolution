@@ -16,63 +16,61 @@ class AdsenseHumanizerService
      */
     protected function getKnownHostCatalog(): array
     {
-        $scheme = 'https' . '://';
-
         return [
             'gemini' => [
                 'label' => 'Google Gemini',
                 'host' => 'generativelanguage.googleapis.com',
                 'protocol' => 'gemini',
-                'models_url' => $scheme . 'generativelanguage.googleapis.com/v1beta/models',
-                'chat_url' => $scheme . 'generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                'models_url' => 'https://generativelanguage.googleapis.com/v1beta/models',
+                'chat_url' => 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
                 'key_prefixes' => ['AIza'],
             ],
             'groq' => [
                 'label' => 'Groq Cloud',
                 'host' => 'api.groq.com',
                 'protocol' => 'openai',
-                'models_url' => $scheme . 'api.groq.com/openai/v1/models',
-                'chat_url' => $scheme . 'api.groq.com/openai/v1/chat/completions',
+                'models_url' => 'https://api.groq.com/openai/v1/models',
+                'chat_url' => 'https://api.groq.com/openai/v1/chat/completions',
                 'key_prefixes' => ['gsk_'],
             ],
             'openrouter' => [
                 'label' => 'OpenRouter',
                 'host' => 'openrouter.ai',
                 'protocol' => 'openai',
-                'models_url' => $scheme . 'openrouter.ai/api/v1/models',
-                'chat_url' => $scheme . 'openrouter.ai/api/v1/chat/completions',
+                'models_url' => 'https://openrouter.ai/api/v1/models',
+                'chat_url' => 'https://openrouter.ai/api/v1/chat/completions',
                 'key_prefixes' => ['sk-or-'],
             ],
             'openai' => [
                 'label' => 'OpenAI',
                 'host' => 'api.openai.com',
                 'protocol' => 'openai',
-                'models_url' => $scheme . 'api.openai.com/v1/models',
-                'chat_url' => $scheme . 'api.openai.com/v1/chat/completions',
+                'models_url' => 'https://api.openai.com/v1/models',
+                'chat_url' => 'https://api.openai.com/v1/chat/completions',
                 'key_prefixes' => ['sk-proj-', 'sk-'],
             ],
             'deepseek' => [
                 'label' => 'DeepSeek AI',
                 'host' => 'api.deepseek.com',
                 'protocol' => 'openai',
-                'models_url' => $scheme . 'api.deepseek.com/v1/models',
-                'chat_url' => $scheme . 'api.deepseek.com/v1/chat/completions',
+                'models_url' => 'https://api.deepseek.com/v1/models',
+                'chat_url' => 'https://api.deepseek.com/v1/chat/completions',
                 'key_prefixes' => ['sk-'],
             ],
             'mistral' => [
                 'label' => 'Mistral AI',
                 'host' => 'api.mistral.ai',
                 'protocol' => 'openai',
-                'models_url' => $scheme . 'api.mistral.ai/v1/models',
-                'chat_url' => $scheme . 'api.mistral.ai/v1/chat/completions',
+                'models_url' => 'https://api.mistral.ai/v1/models',
+                'chat_url' => 'https://api.mistral.ai/v1/chat/completions',
                 'key_prefixes' => [],
             ],
             'pollinations' => [
                 'label' => 'Pollinations Free Public API (Tanpa Key)',
                 'host' => 'text.pollinations.ai',
                 'protocol' => 'openai',
-                'models_url' => $scheme . 'text.pollinations.ai/models',
-                'chat_url' => $scheme . 'text.pollinations.ai/openai',
+                'models_url' => 'https://text.pollinations.ai/models',
+                'chat_url' => 'https://text.pollinations.ai/openai',
                 'key_prefixes' => [],
             ],
         ];
@@ -99,9 +97,21 @@ class AdsenseHumanizerService
     /**
      * Menulis ulang (Humanize) dan memperdalam kualitas artikel agar lolos standar
      * Google AdSense (E-E-A-T) menggunakan host & model AI terbaik yang aktif.
+     *
+     * @param  array{
+     *     persona?: string,
+     *     tone?: string,
+     *     pacing?: string,
+     *     custom_notes?: string
+     * }  $options
      */
-    public function optimizeArticle(string $htmlContent, string$title = '', string $keywords = '', ?int $aiSettingId = null): array
-    {
+    public function optimizeArticle(
+        string $htmlContent,
+        string $title = '',
+        string $keywords = '',
+        ?int $aiSettingId = null,
+        array $options = []
+    ): array {
         if (trim(strip_tags($htmlContent)) === '') {
             throw new Exception('Isi artikel masih kosong. Silakan isi atau generate draf terlebih dahulu.');
         }
@@ -112,6 +122,8 @@ class AdsenseHumanizerService
             throw new Exception('Tidak ditemukan host/API AI aktif di Database, .env, maupun endpoint cadangan.');
         }
 
+        $styleInstruction = $this->buildStyleInstruction($options);
+
         $prompt = <<<PROMPT
 Anda adalah Senior Editorial Reviewer & Spesialis Kualitas Google AdSense untuk "Alfatih Solution" (Software House, Modul Ajar Kurikulum Merdeka, dan Layanan Servis IT).
 Tugas Anda adalah menulis ulang (Humanize & Deepen) artikel HTML berikut agar 100% lolos peninjauan Google AdSense dan terbebas dari label "Low Value Content" maupun pola kalimat robotik AI.
@@ -119,14 +131,17 @@ Tugas Anda adalah menulis ulang (Humanize & Deepen) artikel HTML berikut agar 10
 Judul Artikel: {$title}
 Kata Kunci SEO: {$keywords}
 
+Preferensi Gaya Bahasa & Sudut Pandang Penulis:
+{$styleInstruction}
+
 Aturan Wajib Anti-Penolakan AdSense & Anti-Pola AI (E-E-A-T):
 1. DILARANG KERAS menggunakan frasa klise khas AI seperti: "Di era digital saat ini", "Dalam dunia yang terus berkembang", "Tidak dapat dipungkiri", "Sebagai kesimpulan", "Kesimpulannya", "Mari kita telusuri", "Bukan lagi sekadar", atau kata-kata kaku berlebihan seperti "guna" dan "entitas periklanan".
 2. HINDARI POLA DAFTAR BERPOIN ROBOTIK: Jangan menulis daftar berpoin dengan pola "<li><strong>Judul Poin:</strong> Penjelasan...</li>". Ubah mayoritas penjelasan menjadi paragraf naratif yang mengalir alami (3-4 kalimat per paragraf) seperti tulisan jurnalis atau praktisi IT berpengalaman. Gunakan daftar <ul> atau <ol> maksimal 1-2 kali saja dalam satu artikel, dan tulis secara natural tanpa awalan huruf tebal diikuti titik dua.
 3. KEPATUHAN EKOSISTEM ADSENSE: DILARANG menyarankan pembaca memasang ekstensi pemblokir iklan (adblocker seperti uBlock Origin atau AdBlock). Jika membahas privasi browser, arahkan pembaca ke pengaturan bawaan browser (seperti pengelolaan cookie atau Google Ad Settings).
-4. Gunakan sudut pandang praktisi/engineer berpengalaman dengan contoh kasus nyata di lapangan, penyebab teknis yang spesifik, tips pencegahan kesalahan umum, serta langkah sistematis yang aplikatif.
+4. Berikan contoh kasus nyata di lapangan, penyebab teknis yang spesifik, tips pencegahan kesalahan umum, serta langkah sistematis yang aplikatif.
 5. Variasikan panjang kalimat (padukan kalimat pendek yang tegas dengan kalimat penjelas yang mengalir) agar ritme baca alami seperti tulisan manusia.
-6. PERTAHANKAN seluruh tag HTML (<p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <blockquote>, <pre>, <code>) dan JANGAN menghapus atau mengubah atribut src pada tag <img> yang sudah ada di dalam artikel.
-7. Pastikan kedalaman pembahasan minimal 900-1200 kata dan tutup dengan bagian rekomendasi langkah praktis.
+6. PERTAHANKAN seluruh tag HTML (<p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <blockquote>, <pre>, <code>, <figure>, <figcaption>) dan JANGAN menghapus atau mengubah atribut src pada tag <img> yang sudah ada di dalam artikel.
+7. Tutup dengan bagian rekomendasi langkah praktis yang relevan.
 8. Kembalikan HANYA HTML bersih hasil penyuntingan tanpa pembungkus markdown ```html atau JSON.
 
 Konten Artikel Awal:
@@ -146,6 +161,47 @@ PROMPT;
     }
 
     /**
+     * Menyusun arahan persona, nada bahasa, ritme panjang, dan catatan kustom sebelum humanize.
+     */
+    protected function buildStyleInstruction(array $options): string
+    {
+        $personaMap = [
+            'practitioner' => 'Gunakan sudut pandang praktisi/engineer IT lapangan yang berpengalaman menangani troubleshooting dan pengembangan sistem nyata.',
+            'blogger' => 'Gunakan sudut pandang tech blogger edukatif yang ramah, jernih, dan mudah dipahami pembaca awam maupun menengah.',
+            'consultant' => 'Gunakan sudut pandang konsultan solusi IT & bisnis yang fokus pada efisiensi, keandalan, dan pengambilan keputusan praktis.',
+        ];
+
+        $toneMap = [
+            'semi_formal' => 'Gunakan bahasa Indonesia semi-formal yang profesional, hangat, dan enak dibaca (standar editorial media teknologi).',
+            'conversational' => 'Gunakan bahasa santai, komunikatif, dan mengalir seperti sedang berdiskusi langsung dengan pembaca tanpa terkesan menggurui.',
+            'technical' => 'Gunakan bahasa teknis yang lugas, presisi, dan terstruktur dengan istilah rekayasa perangkat lunak/IT yang akurat.',
+        ];
+
+        $pacingMap = [
+            'deepen' => 'Perdalam pembahasan hingga sekitar 900-1200 kata dengan menambahkan analisis penyebab teknis dan studi kasus singkat.',
+            'keep' => 'Pertahankan proporsi panjang artikel asli sambil memperkaya kualitas argumen dan alur antar paragraf.',
+            'concise' => 'Padatkan kalimat yang bertele-tele agar lebih tajam, to-the-point, namun tetap informatif dan memenuhi kedalaman E-E-A-T.',
+        ];
+
+        $personaKey = (string) ($options['persona'] ?? 'practitioner');
+        $toneKey = (string) ($options['tone'] ?? 'semi_formal');
+        $pacingKey = (string) ($options['pacing'] ?? 'deepen');
+        $customNotes = trim((string) ($options['custom_notes'] ?? ''));
+
+        $lines = [
+            '- Persona: ' . ($personaMap[$personaKey] ?? $personaMap['practitioner']),
+            '- Gaya Bahasa: ' . ($toneMap[$toneKey] ?? $toneMap['semi_formal']),
+            '- Kedalaman & Ritme: ' . ($pacingMap[$pacingKey] ?? $pacingMap['deepen']),
+        ];
+
+        if ($customNotes !== '') {
+            $lines[] = '- Catatan Khusus Editor: ' . $customNotes;
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
      * Membersihkan sisa frasa pembuka klise ciri khas AI secara otomatis.
      */
     public function scrubAiClichePatterns(string $html): string
@@ -156,6 +212,8 @@ PROMPT;
             '/<p>\s*(Dalam dunia(?: teknologi| informasi)? yang terus berkembang(?: pesat)?,?\s*)/i' => '<p>',
             '/<p>\s*(Tidak dapat dipungkiri bahwa\s*)/i' => '<p>',
             '/<p>\s*(Tak dapat dipungkiri bahwa\s*)/i' => '<p>',
+            '/<p>\s*(Sebagai kesimpulan,?\s*)/i' => '<p>',
+            '/<p>\s*(Kesimpulannya,?\s*)/i' => '<p>',
             '/<h2>\s*(Kesimpulan|Penutup)\s*<\/h2>/i' => '<h2>Langkah Praktis & Rekomendasi Penerapan</h2>',
         ];
 
@@ -558,8 +616,7 @@ PROMPT;
     {
         $clean = trim($url);
         if ($clean === '') {
-            $scheme = 'https' . '://';
-            return $scheme . '[generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent](https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent)';
+            return '[https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent](https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent)';
         }
 
         if (! str_starts_with($clean, 'http://') && ! str_starts_with($clean, 'https://')) {

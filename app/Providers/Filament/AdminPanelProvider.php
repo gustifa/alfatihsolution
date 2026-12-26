@@ -289,6 +289,56 @@ class AdminPanelProvider extends PanelProvider
                             line-height: 1.25 !important;
                         }
 
+                        .afs-form-actions {
+                            display: block !important;
+                            width: 100% !important;
+                        }
+
+                        .afs-form-actions .fi-ac {
+                            display: flex !important;
+                            flex-wrap: wrap !important;
+                            gap: 0.5rem !important;
+                            align-items: center !important;
+                            width: 100% !important;
+                        }
+
+                        @media (max-width: 640px) {
+                            .afs-form-actions .fi-ac {
+                                display: grid !important;
+                                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                                gap: 0.45rem !important;
+                                width: 100% !important;
+                            }
+
+                            .afs-form-actions .fi-ac > * {
+                                width: 100% !important;
+                                min-width: 0 !important;
+                            }
+
+                            .afs-form-actions .fi-btn {
+                                width: 100% !important;
+                                max-width: 100% !important;
+                                min-width: 0 !important;
+                                justify-content: center !important;
+                                gap: 0.3rem !important;
+                                padding: 0.45rem 0.4rem !important;
+                                font-size: 0.7rem !important;
+                                line-height: 1.2 !important;
+                            }
+
+                            .afs-form-actions .fi-btn-icon {
+                                width: 0.9rem !important;
+                                height: 0.9rem !important;
+                                flex-shrink: 0 !important;
+                            }
+
+                            .afs-form-actions .fi-btn-label {
+                                overflow: hidden !important;
+                                text-overflow: ellipsis !important;
+                                white-space: nowrap !important;
+                            }
+                        }
+
                         @media (min-width: 1024px) {
                             .fi-topbar > div {
                                 gap: 12px !important;

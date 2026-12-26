@@ -180,55 +180,120 @@ class PostResource extends Resource
                                 ->label('Buat Gambar')
                                 ->icon('heroicon-o-photo')
                                 ->color('info')
-                                ->modalHeading('Generate Thumbnail & Ilustrasi dari Konten Manual')
-                                ->modalDescription('Membuat thumbnail jika masih kosong dan menyisipkan ilustrasi otomatis pada heading artikel yang belum memiliki gambar.')
+                                ->modalHeading('Generate Thumbnail & Ilustrasi (Opsi Gaya & Caption)')
+                                ->modalDescription('Pilih gaya visual agar hasil tiap postingan bervariasi, lalu buat thumbnail & ilustrasi berdasarkan caption atau konten artikel.')
                                 ->modalSubmitActionLabel('Generate Gambar')
                                 ->modalSubmitAction(fn ($action) => $action->color('info')->label('Generate Gambar'))
                                 ->form([
+                                    Grid::make(2)->schema([
+                                        Select::make('visual_style')
+                                            ->label('Gaya Visual')
+                                            ->options([
+                                                'auto' => 'Otomatis (Variasi per Artikel)',
+                                                'editorial_3d' => 'Isometric 3D Tech',
+                                                'flat_vector' => 'Flat Minimal Vector',
+                                                'photorealistic' => 'Photorealistic Workspace',
+                                                'diagram_clean' => 'Clean Architecture Diagram',
+                                            ])
+                                            ->default('auto')
+                                            ->required(),
+
+                                        Select::make('color_palette')
+                                            ->label('Palet Warna')
+                                            ->options([
+                                                'brand_indigo' => 'Indigo & Slate (Brand AFS)',
+                                                'emerald_clean' => 'Emerald & Clean White',
+                                                'warm_editorial' => 'Warm Amber & Charcoal',
+                                                'random' => 'Acak Natural',
+                                            ])
+                                            ->default('brand_indigo')
+                                            ->required(),
+
+                                        Select::make('aspect_ratio')
+                                            ->label('Rasio Thumbnail')
+                                            ->options([
+                                                '16:9' => '16:9 (Blog / YouTube)',
+                                                '3:2' => '3:2 (Editorial)',
+                                            ])
+                                            ->default('16:9')
+                                            ->required(),
+
+                                        Select::make('max_inline_images')
+                                            ->label('Maksimal ilustrasi di dalam artikel')
+                                            ->options([
+                                                0 => '0 (Hanya thumbnail)',
+                                                1 => '1 gambar',
+                                                2 => '2 gambar',
+                                                3 => '3 gambar',
+                                            ])
+                                            ->default(2)
+                                            ->required(),
+                                    ]),
+
+                                    Textarea::make('custom_caption')
+                                        ->label('Caption / Arahan Tambahan (Opsional)')
+                                        ->rows(2)
+                                        ->placeholder('Kosongkan untuk otomatis memakai Meta Description / caption dari isi artikel.'),
+
                                     Toggle::make('force_thumbnail')
                                         ->label('Timpa thumbnail yang sudah ada')
                                         ->default(false),
-
-                                    Select::make('max_inline_images')
-                                        ->label('Maksimal ilustrasi di dalam artikel')
-                                        ->options([
-                                            0 => '0 (Hanya thumbnail)',
-                                            1 => '1 gambar',
-                                            2 => '2 gambar',
-                                            3 => '3 gambar',
-                                        ])
-                                        ->default(2)
-                                        ->required(),
                                 ])
                                 ->action(function (array $data, Get $get, Set $set, ?Post $record) {
                                     try {
                                         $title = trim((string) ($get('title') ?: $record?->title));
-                                        if ($title === '') {
-                                            throw new Exception('Isi judul artikel terlebih dahulu sebelum membuat gambar.');
+                                        $htmlContent = static::extractEditorHtml($get('content'), $record);
+                                        $metaDescription = $get('meta_description') ?? $record?->meta_description;
+                                        $metaKeywords = $get('meta_keywords') ?? $record?->meta_keywords;
+
+                                        $captionPrompt = static::buildCaptionPrompt(
+                                            customCaption: $data['custom_caption'] ?? '',
+                                            metaDescription: $metaDescription,
+                                            metaKeywords: $metaKeywords,
+                                            htmlContent: $htmlContent,
+                                            title: $title,
+                                        );
+
+                                        if ($title === '' && $captionPrompt === '') {
+                                            throw new Exception('Isi judul artikel, caption/meta description, atau isi konten terlebih dahulu.');
                                         }
 
-                                        $htmlContent = static::extractEditorHtml($get('content'), $record);
+                                        $effectiveTitle = $title !== '' ? $title : Str::limit($captionPrompt, 90);
                                         $currentThumb = static::resolveFeaturedImagePreview($get('featured_image'), $record);
 
                                         $targetPost = $record ?? new Post([
-                                            'title' => $title,
-                                            'slug' => Str::slug($title) ?: 'artikel-' . Str::random(5),
+                                            'title' => $effectiveTitle,
+                                            'slug' => Str::slug($effectiveTitle) ?: 'artikel-' . Str::random(5),
                                             'content' => $htmlContent,
+                                            'meta_description' => $captionPrompt,
+                                            'meta_keywords' => is_array($metaKeywords) ? implode(', ', $metaKeywords) : (string) $metaKeywords,
                                             'featured_image' => $currentThumb,
                                         ]);
 
-                                        $targetPost->title = $title;
-                                        $targetPost->slug = $targetPost->slug ?: (Str::slug($title) ?: 'artikel-' . Str::random(5));
+                                        $targetPost->title = $effectiveTitle;
+                                        $targetPost->slug = $targetPost->slug ?: (Str::slug($effectiveTitle) ?: 'artikel-' . Str::random(5));
                                         $targetPost->content = $htmlContent;
+                                        if (blank($targetPost->meta_description) && $captionPrompt !== '') {
+                                            $targetPost->meta_description = $captionPrompt;
+                                        }
                                         if ($currentThumb) {
                                             $targetPost->featured_image = $currentThumb;
                                         }
 
-                                        $result = app(PostImageGeneratorService::class)->generateForDraft(
-                                            $targetPost,
-                                            (bool) ($data['force_thumbnail'] ?? false),
-                                            (int) ($data['max_inline_images'] ?? 2)
-                                        );
+                                        $styleOptions = [
+                                            'visual_style' => (string) ($data['visual_style'] ?? 'auto'),
+                                            'color_palette' => (string) ($data['color_palette'] ?? 'brand_indigo'),
+                                            'aspect_ratio' => (string) ($data['aspect_ratio'] ?? '16:9'),
+                                            'custom_caption' => trim((string) ($data['custom_caption'] ?? '')),
+                                        ];
+
+                                        $service = app(PostImageGeneratorService::class);
+                                        $forceThumb = (bool) ($data['force_thumbnail'] ?? false);
+                                        $maxInline = (int) ($data['max_inline_images'] ?? 2);
+
+                                        $result = method_exists($service, 'generateForDraftWithOptions')
+                                            ? $service->generateForDraftWithOptions($targetPost, $forceThumb, $maxInline, $styleOptions)
+                                            : $service->generateForDraft($targetPost, $forceThumb, $maxInline);
 
                                         if (! empty($result['featured_image'])) {
                                             $thumbPath = is_array($result['featured_image'])
@@ -276,11 +341,68 @@ class PostResource extends Resource
                                 ->label('Humanize AdSense')
                                 ->icon('heroicon-o-shield-check')
                                 ->color('success')
-                                ->requiresConfirmation()
                                 ->modalHeading('Optimasi Kalimat Anti-Penolakan Google AdSense')
-                                ->modalDescription('Menulis ulang gaya bahasa artikel agar lebih natural seperti tulisan praktisi, menghilangkan frasa klise robotik AI, dan memperdalam standar E-E-A-T tanpa menghapus gambar maupun blok kode yang ada.')
+                                ->modalDescription('Pilih mesin AI, sudut pandang, dan gaya bahasa agar tulisan mengalir alami seperti praktisi tanpa pola klise robotik AI.')
                                 ->modalSubmitActionLabel('Mulai Optimasi Sekarang')
-                                ->action(function (Get $get, Set $set, ?Post $record) {
+                                ->form([
+                                    Select::make('ai_setting_id')
+                                        ->label('Mode / Mesin API AI')
+                                        ->options(function () {
+                                            $items = [];
+
+                                            if (Schema::hasTable('ai_settings')) {
+                                                $items = AiSetting::where('is_active', true)
+                                                    ->orderByDesc('is_default')
+                                                    ->get()
+                                                    ->mapWithKeys(fn ($item) => [
+                                                        (string) $item->id => "{$item->name} (" . strtoupper($item->provider) . " - {$item->model})",
+                                                    ])
+                                                    ->toArray();
+                                            }
+
+                                            return ['auto' => 'Otomatis (Smart Load Balance Semua Host Aktif)'] + $items;
+                                        })
+                                        ->default('auto')
+                                        ->required(),
+
+                                    Grid::make(2)->schema([
+                                        Select::make('persona')
+                                            ->label('Sudut Pandang Penulis')
+                                            ->options([
+                                                'practitioner' => 'Praktisi / Engineer Lapangan',
+                                                'blogger' => 'Tech Blogger Edukatif',
+                                                'consultant' => 'Konsultan Solusi IT',
+                                            ])
+                                            ->default('practitioner')
+                                            ->required(),
+
+                                        Select::make('tone')
+                                            ->label('Gaya Bahasa')
+                                            ->options([
+                                                'semi_formal' => 'Semi-Formal Natural',
+                                                'conversational' => 'Santai & Komunikatif',
+                                                'technical' => 'Teknis & Terstruktur',
+                                            ])
+                                            ->default('semi_formal')
+                                            ->required(),
+                                    ]),
+
+                                    Select::make('pacing')
+                                        ->label('Kedalaman & Ritme Artikel')
+                                        ->options([
+                                            'deepen' => 'Perdalam (900-1200 kata + studi kasus)',
+                                            'keep' => 'Pertahankan panjang asli',
+                                            'concise' => 'Padatkan agar lebih tajam',
+                                        ])
+                                        ->default('deepen')
+                                        ->required(),
+
+                                    Textarea::make('custom_notes')
+                                        ->label('Catatan Khusus Editor (Opsional)')
+                                        ->rows(2)
+                                        ->placeholder('Contoh: tambahkan contoh kasus nyata di workshop, hindari kalimat pembuka umum.'),
+                                ])
+                                ->action(function (array $data, Get $get, Set $set, ?Post $record) {
                                     try {
                                         $htmlContent = static::extractEditorHtml($get('content'), $record);
                                         $title = is_array($get('title')) ? '' : (string) $get('title');
@@ -288,10 +410,21 @@ class PostResource extends Resource
                                             ? implode(', ', $get('meta_keywords'))
                                             : (string) $get('meta_keywords');
 
+                                        $settingId = ($data['ai_setting_id'] ?? 'auto') === 'auto'
+                                            ? null
+                                            : (int) $data['ai_setting_id'];
+
                                         $result = app(AdsenseHumanizerService::class)->optimizeArticle(
                                             $htmlContent,
                                             $title,
-                                            $keywords
+                                            $keywords,
+                                            $settingId,
+                                            [
+                                                'persona' => $data['persona'] ?? 'practitioner',
+                                                'tone' => $data['tone'] ?? 'semi_formal',
+                                                'pacing' => $data['pacing'] ?? 'deepen',
+                                                'custom_notes' => $data['custom_notes'] ?? '',
+                                            ]
                                         );
 
                                         $set('content', $result['content']);
@@ -531,6 +664,49 @@ class PostResource extends Resource
                     ])->columnSpan(1),
                 ]),
             ]);
+    }
+
+    /**
+     * Menyusun konteks caption/prompt gambar dari input kustom, meta description, figcaption, atau konten.
+     */
+    protected static function buildCaptionPrompt(
+        mixed $customCaption,
+        mixed $metaDescription,
+        mixed $metaKeywords,
+        string $htmlContent,
+        string $title = '',
+    ): string {
+        $custom = trim(is_array($customCaption) ? implode(', ', $customCaption) : (string) $customCaption);
+        if ($custom !== '') {
+            return $custom;
+        }
+
+        $metaDesc = trim(is_array($metaDescription) ? implode(' ', $metaDescription) : (string) $metaDescription);
+        if ($metaDesc !== '') {
+            return $metaDesc;
+        }
+
+        if ($htmlContent !== '' && preg_match_all('/<figcaption[^>]*>(.*?)<\/figcaption>/is', $htmlContent, $matches)) {
+            $captions = collect($matches[1])
+                ->map(fn ($item) => trim(strip_tags(html_entity_decode($item))))
+                ->filter()
+                ->implode(' | ');
+
+            if ($captions !== '') {
+                return Str::limit($captions, 240);
+            }
+        }
+
+        $plainContent = trim(preg_replace('/\s+/', ' ', strip_tags(html_entity_decode($htmlContent))));
+        $keywords = trim(is_array($metaKeywords) ? implode(', ', $metaKeywords) : (string) $metaKeywords);
+
+        $parts = array_filter([
+            $title,
+            Str::limit($plainContent, 180),
+            $keywords ? "Keywords: {$keywords}" : null,
+        ]);
+
+        return trim(implode(' — ', $parts));
     }
 
     /**

@@ -37,6 +37,23 @@ class PostImageGeneratorService
 
     public function generateForDraft(Post $post, bool $forceThumbnail = false, int $maxInlineImages = 2): array
     {
+        return $this->generateForDraftWithOptions($post, $forceThumbnail, $maxInlineImages, []);
+    }
+
+    /**
+     * @param  array{
+     *     visual_style?: string,
+     *     color_palette?: string,
+     *     aspect_ratio?: string,
+     *     custom_caption?: string
+     * }  $options
+     */
+    public function generateForDraftWithOptions(
+        Post $post,
+        bool $forceThumbnail = false,
+        int $maxInlineImages = 2,
+        array $options = []
+    ): array {
         $createdPaths = [];
         $errors = [];
         $featuredImage = $post->featured_image;
@@ -44,20 +61,29 @@ class PostImageGeneratorService
         $title = trim((string) $post->title);
         $slugBase = $post->slug ?: (Str::slug($title) ?: 'artikel');
 
-        $captionContext = $this->buildCaptionContext($post, $html);
+        $styleDirective = $this->resolveStyleDirective($post, $options);
+        $aspectRatio = in_array((string) ($options['aspect_ratio'] ?? '16:9'), ['16:9', '3:2'], true)
+            ? (string) $options['aspect_ratio']
+            : '16:9';
+
+        $customCaption = trim((string) ($options['custom_caption'] ?? ''));
+        $captionContext = $customCaption !== ''
+            ? $customCaption
+            : $this->buildCaptionContext($post, $html);
         $inlineCaptions = $this->extractCaptions($html);
 
         $candidates = $this->discoverImageHosts();
 
-        // 1. Thumbnail berdasarkan judul + caption/ringkasan postingan
+        // 1. Thumbnail berdasarkan judul + caption/ringkasan + gaya pilihan
         if ($forceThumbnail || blank($featuredImage)) {
             $captionPart = $captionContext !== '' ? " Caption/context: {$captionContext}." : '';
-            $thumbPrompt = "Editorial tech blog thumbnail for '{$title}'.{$captionPart} Clean modern IT illustration, 16:9, no text watermark.";
+            $thumbPrompt = "Editorial tech blog thumbnail for '{$title}'.{$captionPart} {$styleDirective}, {$aspectRatio}, no text watermark.";
             $thumbPath = $this->generateWithMatchedHost(
                 $candidates,
                 $thumbPrompt,
                 'posts/thumbnails/' . $slugBase . '-' . Str::random(5) . '.png',
-                $errors
+                $errors,
+                $aspectRatio
             );
 
             if ($thumbPath) {
@@ -86,12 +112,13 @@ class PostImageGeneratorService
                 $captionForItem = $inlineCaptions[$index]
                     ?? ($captionContext !== '' ? Str::limit($captionContext, 140) : $headingClean);
 
-                $prompt = "Clean technical illustration for '{$headingClean}' in article '{$title}'. Caption: {$captionForItem}. Modern minimal style, no text.";
+                $prompt = "Illustration for '{$headingClean}' in article '{$title}'. Caption: {$captionForItem}. {$styleDirective}, no text.";
                 $inlinePath = $this->generateWithMatchedHost(
                     $candidates,
                     $prompt,
                     'posts/content-images/' . (Str::slug($headingClean) ?: 'section') . '-' . Str::random(5) . '.png',
-                    $errors
+                    $errors,
+                    $aspectRatio
                 );
 
                 if (! $inlinePath) {
@@ -132,6 +159,46 @@ class PostImageGeneratorService
             'created_paths' => $createdPaths,
             'errors' => array_values(array_unique($errors)),
         ];
+    }
+
+    /**
+     * Menyusun arahan gaya visual & palet warna agar hasil tiap postingan tidak seragam.
+     */
+    protected function resolveStyleDirective(Post $post, array $options): string
+    {
+        $styles = [
+            'editorial_3d' => 'isometric 3D IT illustration, soft studio lighting, crisp depth',
+            'flat_vector' => 'flat minimal vector editorial artwork, clean geometric shapes',
+            'photorealistic' => 'photorealistic modern software engineer workspace, natural depth of field',
+            'diagram_clean' => 'clean technical architecture diagram, structured nodes, high legibility',
+        ];
+
+        $palettes = [
+            'brand_indigo' => 'indigo, slate blue, and crisp off-white palette',
+            'emerald_clean' => 'emerald green, teal, and clean white palette',
+            'warm_editorial' => 'warm amber, charcoal, and cream editorial palette',
+            'random' => 'balanced natural editorial color palette',
+        ];
+
+        $seedSource = ($post->slug ?: (string) $post->title) . '|' . now()->format('Y-m-d');
+        $hash = crc32($seedSource);
+
+        $styleKey = (string) ($options['visual_style'] ?? 'auto');
+        if ($styleKey === 'auto' || ! isset($styles[$styleKey])) {
+            $styleKeys = array_keys($styles);
+            $styleKey = $styleKeys[$hash % count($styleKeys)];
+        }
+
+        $paletteKey = (string) ($options['color_palette'] ?? 'brand_indigo');
+        if (! isset($palettes[$paletteKey])) {
+            $paletteKey = 'brand_indigo';
+        }
+        if ($paletteKey === 'random') {
+            $paletteKeys = ['brand_indigo', 'emerald_clean', 'warm_editorial'];
+            $paletteKey = $paletteKeys[($hash >> 3) % count($paletteKeys)];
+        }
+
+        return $styles[$styleKey] . ', ' . $palettes[$paletteKey];
     }
 
     /**
@@ -345,7 +412,6 @@ class PostImageGeneratorService
 
         $targets = [];
 
-        // 1. Cache pemenang sebelumnya jika masih valid
         $cached = Cache::get('img_endpoint_ok:' . $host['id']);
         if (is_array($cached) && ! empty($cached['base_url']) && ! empty($cached['driver']) && ! empty($cached['model'])) {
             $targets[] = [
@@ -378,7 +444,6 @@ class PostImageGeneratorService
             || str_starts_with($apiKey, 'sk-')
             || (! $isGemini && ! $isOpenRouter);
 
-        // 2. Gemini / Imagen: utamakan model hasil ListModels, lalu model eksplisit ternormalisasi
         if ($isGemini) {
             $geminiBases = array_values(array_unique(array_filter([
                 $explicitBase,
@@ -408,7 +473,6 @@ class PostImageGeneratorService
                     ];
                 }
 
-                // Fallback aman jika ListModels kosong (mis. diblokir proxy)
                 if (empty($discovered)) {
                     $targets[] = [
                         'base_url' => $baseUrl,
@@ -422,7 +486,6 @@ class PostImageGeneratorService
             }
         }
 
-        // 3. OpenRouter
         if ($isOpenRouter) {
             $targets[] = [
                 'base_url' => $explicitBase !== '' ? $explicitBase : 'https://openrouter.ai/api',
@@ -431,7 +494,6 @@ class PostImageGeneratorService
             ];
         }
 
-        // 4. OpenAI-compatible
         if ($isOpenAiCompatible && ! $isOpenRouter) {
             $openAiBases = array_values(array_unique(array_filter([
                 $explicitBase,
@@ -448,7 +510,6 @@ class PostImageGeneratorService
             }
         }
 
-        // Deduplikasi urutan eksekusi
         $unique = [];
         foreach ($targets as $t) {
             if ($t['model'] === '') {
@@ -464,11 +525,15 @@ class PostImageGeneratorService
     }
 
     /**
-     * Load balance berbasis round-robin + cache host sehat & cooldown host gagal,
-     * lalu mencoba target [base_url, driver, model] yang paling sesuai.
+     * Load balance berbasis round-robin + cache host sehat & cooldown host gagal.
      */
-    protected function generateWithMatchedHost(array $candidates, string $prompt, string $targetPath, array &$errors): ?string
-    {
+    protected function generateWithMatchedHost(
+        array $candidates,
+        string $prompt,
+        string $targetPath,
+        array &$errors,
+        string $aspectRatio = '16:9'
+    ): ?string {
         if (empty($candidates)) {
             $errors[] = 'Tidak ada host/API key gambar aktif.';
             return null;
@@ -484,7 +549,6 @@ class PostImageGeneratorService
             return null;
         }
 
-        // Rotasi round-robin ringan agar distribusi antar host merata
         $count = count($usableCandidates);
         $rrOffset = ((int) Cache::increment('img_host_rr_offset')) % $count;
         if ($rrOffset > 0) {
@@ -494,7 +558,6 @@ class PostImageGeneratorService
             );
         }
 
-        // Urutkan: host sehat (cache hit) lebih dulu, host cooldown di akhir
         usort($usableCandidates, function (array $a, array $b): int {
             $aCool = Cache::has('img_host_fail:' . $a['id']) ? 1 : 0;
             $bCool = Cache::has('img_host_fail:' . $b['id']) ? 1 : 0;
@@ -508,7 +571,6 @@ class PostImageGeneratorService
         });
 
         foreach ($usableCandidates as $host) {
-            // Lewati cepat jika host sedang dalam cooldown auth/quota panjang
             if (Cache::has('img_host_auth_fail:' . $host['id'])) {
                 $errors[] = "{$host['id']}: dilewati (API key tidak valid / cooldown).";
                 continue;
@@ -526,6 +588,7 @@ class PostImageGeneratorService
                 $hostWithTarget = $host;
                 $hostWithTarget['base_url'] = $target['base_url'];
                 $hostWithTarget['model'] = $target['model'];
+                $hostWithTarget['aspect_ratio'] = $aspectRatio;
 
                 try {
                     $bytes = $this->{$driver}($hostWithTarget, $prompt);
@@ -542,7 +605,6 @@ class PostImageGeneratorService
                     $msg = $e->getMessage();
                     $errors[] = "{$host['id']} ({$driver} [{$target['model']}] @ {$target['base_url']}): {$msg}";
 
-                    // API key tidak valid / unauthorized: beri cooldown panjang agar tidak mengulang di gambar berikutnya
                     if (
                         str_contains(strtolower($msg), 'api key not valid')
                         || str_contains($msg, 'HTTP 401')
@@ -553,12 +615,10 @@ class PostImageGeneratorService
                         break;
                     }
 
-                    // 404/405 pada satu model/endpoint: lanjut ke kandidat berikutnya pada host yang sama
                     if (str_contains($msg, 'HTTP 404') || str_contains($msg, 'HTTP 405')) {
                         continue;
                     }
 
-                    // 429 (rate limit) atau error lain: beri cooldown host lalu pindah host
                     Cache::put('img_host_fail:' . $host['id'], true, now()->addMinutes(5));
                     break;
                 }
@@ -580,12 +640,13 @@ class PostImageGeneratorService
         }
 
         $baseUrl = rtrim($host['base_url'] !== '' ? $host['base_url'] : 'https://generativelanguage.googleapis.com', '/');
+        $aspectRatio = (string) ($host['aspect_ratio'] ?? '16:9');
 
         $response = Http::timeout(45)->post(
             "{$baseUrl}/v1beta/models/{$model}:predict?key={$host['api_key']}",
             [
                 'instances' => [['prompt' => $prompt]],
-                'parameters' => ['sampleCount' => 1, 'aspectRatio' => '16:9'],
+                'parameters' => ['sampleCount' => 1, 'aspectRatio' => $aspectRatio],
             ]
         );
 
@@ -642,12 +703,14 @@ class PostImageGeneratorService
             ? "{$baseUrl}/images/generations"
             : "{$baseUrl}/v1/images/generations";
 
+        $size = ($host['aspect_ratio'] ?? '16:9') === '3:2' ? '1536x1024' : '1536x1024';
+
         $response = Http::timeout(45)
             ->withToken($host['api_key'])
             ->post($endpoint, [
                 'model' => $model,
                 'prompt' => $prompt,
-                'size' => '1536x1024',
+                'size' => $size,
             ]);
 
         if (! $response->successful()) {
