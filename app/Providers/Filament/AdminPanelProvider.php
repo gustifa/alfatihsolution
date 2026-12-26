@@ -132,57 +132,83 @@ class AdminPanelProvider extends PanelProvider
             ->plugins([
                 FilamentShieldPlugin::make(),
             ])
-            // 1. Topbar Atas: Semua Elemen Tampil di Desktop & Mobile (Avatar Tetap di Kanan)
+            // 0. Topbar Kiri/Tengah (Desktop): Badge Peran/Versi & Identitas Perusahaan
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                function (): string {
+                    $isAdmin = $this->isAdminUser();
+
+                    return Blade::render('
+                        <div class="hidden lg:flex items-center gap-3 min-w-0">
+                            @if($isAdmin)
+                                <span style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;"
+                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0">
+                                    <span style="background:#4f46e5;" class="w-1.5 h-1.5 rounded-full"></span>
+                                    AFS v2.0 • Production
+                                </span>
+                            @else
+                                <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;"
+                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0">
+                                    <span style="background:#10b981;" class="w-1.5 h-1.5 rounded-full"></span>
+                                    Portal Klien
+                                </span>
+                            @endif
+
+                            <div class="text-left leading-tight border-l border-slate-200 pl-3 min-w-0">
+                                <div class="text-xs font-bold text-slate-800 truncate">
+                                    {{ $company?->nama_perusahaan ?? "Alfatih Solution" }}
+                                </div>
+                                <div class="text-[10px] text-slate-500 truncate">
+                                    {{ $isAdmin ? ($company?->slogan ?? "Software House & IT Solution") : "Area Anggota & Layanan" }}
+                                </div>
+                            </div>
+                        </div>
+                    ', [
+                        'company' => CompanyProfile::first(),
+                        'isAdmin' => $isAdmin,
+                    ]);
+                }
+            )
+            // 1. Topbar Kanan: Adaptif di Mobile + Tombol Cepat Web & Blog di Semua Ukuran
             ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
                 function (): string {
                     $isAdmin = $this->isAdminUser();
 
                     return Blade::render('
-                        <div class="afs-topbar-meta"
-                             style="display:flex; align-items:center; gap:6px; margin-right:4px; flex-wrap:nowrap; justify-content:flex-end; max-width:100%;">
-                            @if($isAdmin)
-                                <span class="afs-topbar-badge"
-                                      style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe; display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:9999px; font-size:10px; font-weight:700; white-space:nowrap; flex-shrink:0;">
-                                    <span style="background:#4f46e5; width:6px; height:6px; border-radius:9999px;"></span>
-                                    AFS v2.0 • Prod
-                                </span>
-                            @else
-                                <span class="afs-topbar-badge"
-                                      style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:9999px; font-size:10px; font-weight:700; white-space:nowrap; flex-shrink:0;">
-                                    <span style="background:#10b981; width:6px; height:6px; border-radius:9999px;"></span>
-                                    Portal Klien
-                                </span>
-                            @endif
-
-                            <div class="afs-topbar-company"
-                                 style="text-align:left; line-height:1.15; border-left:1px solid #e2e8f0; padding-left:8px; flex-shrink:0;">
-                                <div class="afs-topbar-company-name"
-                                     style="font-size:11px; font-weight:700; color:#0f172a; white-space:nowrap;">
-                                    {{ $company?->nama_perusahaan ?? "Al-Fatih Solution" }}
-                                </div>
-                                <div class="afs-topbar-company-slogan"
-                                     style="font-size:9px; color:#64748b; white-space:nowrap;">
-                                    {{ $isAdmin ? ($company?->slogan ?? "Software House & IT Solution") : "Area Anggota & Layanan" }}
-                                </div>
+                        <div class="afs-topbar-meta flex items-center gap-1.5 mr-1 shrink-0">
+                            {{-- Badge ringkas hanya di tablet/mobile cukup lebar --}}
+                            <div class="hidden sm:flex lg:hidden items-center">
+                                @if($isAdmin)
+                                    <span style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;"
+                                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap">
+                                        <span style="background:#4f46e5;" class="w-1.5 h-1.5 rounded-full"></span>
+                                        AFS v2.0
+                                    </span>
+                                @else
+                                    <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;"
+                                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap">
+                                        <span style="background:#10b981;" class="w-1.5 h-1.5 rounded-full"></span>
+                                        Klien
+                                    </span>
+                                @endif
                             </div>
 
-                            <div class="afs-topbar-actions"
-                                 style="display:inline-flex; align-items:center; gap:4px; border-left:1px solid #e2e8f0; padding-left:6px; flex-shrink:0;">
+                            {{-- Tombol Cepat: selalu tampil & menyesuaikan ruang --}}
+                            <div class="afs-topbar-actions inline-flex items-center gap-1.5 lg:border-l lg:border-slate-200 lg:pl-3">
                                 <a href="{{ url("/") }}" target="_blank" title="Lihat Website"
-                                   style="display:inline-flex; align-items:center; gap:4px; padding:4px 7px; border-radius:7px; font-size:10px; font-weight:600; color:#334155; background:#ffffff; border:1px solid #cbd5e1; white-space:nowrap; text-decoration:none;">
-                                    <x-heroicon-o-globe-alt style="width:13px; height:13px; color:#4f46e5; flex-shrink:0;" />
-                                    <span>Web</span>
+                                   style="display:inline-flex; align-items:center; gap:4px; padding:5px 8px; border-radius:8px; font-size:11px; font-weight:600; color:#334155; background:#ffffff; border:1px solid #cbd5e1; white-space:nowrap; text-decoration:none;">
+                                    <x-heroicon-o-globe-alt style="width:14px; height:14px; color:#4f46e5; flex-shrink:0;" />
+                                    <span class="afs-topbar-web-label">Web</span>
                                 </a>
                                 <a href="{{ url("/berita") }}" target="_blank" title="Blog Publik"
-                                   style="display:inline-flex; align-items:center; gap:4px; padding:4px 7px; border-radius:7px; font-size:10px; font-weight:600; color:#334155; background:#ffffff; border:1px solid #cbd5e1; white-space:nowrap; text-decoration:none;">
-                                    <x-heroicon-o-newspaper style="width:13px; height:13px; color:#2563eb; flex-shrink:0;" />
-                                    <span>Blog</span>
+                                   style="display:inline-flex; align-items:center; gap:4px; padding:5px 8px; border-radius:8px; font-size:11px; font-weight:600; color:#334155; background:#ffffff; border:1px solid #cbd5e1; white-space:nowrap; text-decoration:none;">
+                                    <x-heroicon-o-newspaper style="width:14px; height:14px; color:#2563eb; flex-shrink:0;" />
+                                    <span class="afs-topbar-blog-label">Blog</span>
                                 </a>
                             </div>
                         </div>
                     ', [
-                        'company' => CompanyProfile::first(),
                         'isAdmin' => $isAdmin,
                     ]);
                 }
@@ -263,85 +289,92 @@ class AdminPanelProvider extends PanelProvider
                             line-height: 1.25 !important;
                         }
 
+                        @media (min-width: 1024px) {
+                            .fi-topbar > div {
+                                gap: 12px !important;
+                            }
+
+                            .fi-topbar .fi-global-search-ctn {
+                                flex: 1 1 auto !important;
+                                display: flex !important;
+                                align-items: center !important;
+                                gap: 12px !important;
+                                min-width: 0 !important;
+                            }
+
+                            .afs-topbar-meta {
+                                flex: 0 0 auto !important;
+                                overflow: visible !important;
+                                margin-right: 4px !important;
+                            }
+
+                            .afs-topbar-actions {
+                                gap: 8px !important;
+                            }
+
+                            .afs-topbar-actions a {
+                                padding: 6px 11px !important;
+                                font-size: 12px !important;
+                            }
+
+                            .fi-user-menu {
+                                flex-shrink: 0 !important;
+                            }
+                        }
+
                         @media (max-width: 1023px) {
                             .fi-topbar > div {
                                 flex-wrap: nowrap !important;
                                 align-items: center !important;
                                 gap: 6px !important;
-                                height: auto !important;
-                                min-height: 4rem !important;
-                                padding-top: 6px !important;
-                                padding-bottom: 6px !important;
                             }
 
-                            /* Tombol hamburger tetap di paling kiri */
-                            .fi-topbar > div > button:first-child,
-                            .fi-topbar .fi-topbar-open-collapse-sidebar-btn {
-                                order: 1 !important;
-                                flex-shrink: 0 !important;
-                            }
-
-                            /* Area kanan (meta + avatar) didorong ke kanan, tidak menekan avatar */
                             .fi-topbar > div > div:last-child {
-                                order: 2 !important;
                                 margin-left: auto !important;
                                 display: flex !important;
                                 align-items: center !important;
-                                justify-content: flex-end !important;
-                                min-width: 0 !important;
-                                max-width: calc(100% - 3.25rem) !important;
+                                gap: 6px !important;
+                                max-width: none !important;
                                 overflow: visible !important;
                             }
 
                             .afs-topbar-meta {
-                                min-width: 0 !important;
-                                flex: 1 1 auto !important;
-                                overflow-x: auto !important;
-                                -webkit-overflow-scrolling: touch;
-                                scrollbar-width: none;
-                                padding-bottom: 2px !important;
-                            }
-
-                            .afs-topbar-meta::-webkit-scrollbar {
-                                display: none;
+                                max-width: none !important;
+                                overflow: visible !important;
                             }
 
                             .fi-user-menu {
-                                order: 3 !important;
                                 flex-shrink: 0 !important;
-                                margin-left: 6px !important;
                             }
                         }
 
-                        @media (max-width: 480px) {
-                            .fi-topbar > div > div:last-child {
-                                max-width: calc(100% - 2.75rem) !important;
-                            }
-
-                            .afs-topbar-meta {
-                                max-width: 190px !important;
-                            }
-
-                            .afs-topbar-badge {
-                                padding: 2px 6px !important;
-                                font-size: 9px !important;
-                            }
-
-                            .afs-topbar-company {
-                                padding-left: 6px !important;
-                            }
-
-                            .afs-topbar-company-name {
+                        @media (max-width: 380px) {
+                            .afs-topbar-actions a {
+                                padding: 4px 6px !important;
                                 font-size: 10px !important;
                             }
+                        }
 
-                            .afs-topbar-company-slogan {
-                                font-size: 8.5px !important;
+                        @media (max-width: 640px) {
+                            .fi-ta-content {
+                                overflow-x: auto !important;
+                                -webkit-overflow-scrolling: touch;
                             }
 
-                            .afs-topbar-actions a {
-                                padding: 3px 6px !important;
-                                font-size: 9.5px !important;
+                            .fi-ta-header-cell,
+                            .fi-ta-cell {
+                                padding-left: 0.5rem !important;
+                                padding-right: 0.5rem !important;
+                            }
+
+                            .fi-ta-image-cell img {
+                                width: 2.5rem !important;
+                                height: 2.5rem !important;
+                                max-width: none !important;
+                            }
+
+                            .fi-ta-cell:last-child .fi-badge {
+                                white-space: nowrap !important;
                             }
                         }
                     CSS;
