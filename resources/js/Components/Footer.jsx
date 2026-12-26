@@ -4,21 +4,23 @@ import { Link, usePage } from '@inertiajs/react';
 export default function Footer() {
     const { profil, pengaturanWeb } = usePage().props;
 
-    // Prioritaskan data profil Al-Fatih Solution dari PublicController
-    const namaPerusahaan = profil?.nama || pengaturanWeb?.nama_sekolah || 'Al-Fatih Solution';
-    const deskripsi = profil?.hero_subtitle || profil?.slogan || 'Software House & IT Solution — Solusi Pembuatan Web, Aplikasi, Modul Ajar & Servis IT Profesional.';
+    const namaPerusahaan = profil?.nama || pengaturanWeb?.nama_perusahaan || 'Al-Fatih Solution';
+    const deskripsi =
+        profil?.hero_subtitle ||
+        profil?.slogan ||
+        'Software House & IT Solution — Solusi Pembuatan Web, Aplikasi, Modul Ajar & Servis IT Profesional.';
     const alamat = profil?.alamat || pengaturanWeb?.alamat || 'Bukittinggi, Sumatera Barat, Indonesia';
     const telepon = profil?.telepon || pengaturanWeb?.telepon || '0852-7481-7886';
     const email = profil?.email || pengaturanWeb?.email || 'fauzangustifa@gmail.com';
-    const whatsapp = profil?.whatsapp_admin || '6285274817886';
+    const whatsapp = String(profil?.whatsapp_admin || '6285274817886').replace(/[^0-9]/g, '');
 
     const navigasiUtama = [
         { nama: 'Beranda', url: '/' },
         { nama: 'Tentang Kami', url: '/tentang-kami' },
         { nama: 'Blog & Tutorial', url: '/berita' },
         { nama: 'Layanan Kami', url: '/#layanan' },
-        { nama: 'Produk & Modul Ajar', url: '/#produk' },
-        { nama: 'Cek Status Servis', url: '/#tracking' },
+        { nama: 'Produk & Modul Ajar', url: '/#modul' },
+        { nama: 'Portofolio', url: '/#portofolio' },
     ];
 
     const halamanLegal = [
@@ -43,10 +45,11 @@ export default function Footer() {
                     <a
                         href={`https://wa.me/${whatsapp}`}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg transition-colors"
                     >
-                        <span>💬 Konsultasi via WhatsApp</span>
+                        <span aria-hidden="true">💬</span>
+                        <span>Konsultasi via WhatsApp</span>
                     </a>
                 </div>
 
@@ -58,12 +61,21 @@ export default function Footer() {
                     <ul className="space-y-2.5 text-sm">
                         {navigasiUtama.map((item, index) => (
                             <li key={index}>
-                                <Link
-                                    href={item.url}
-                                    className="text-slate-400 hover:text-blue-400 transition-colors"
-                                >
-                                    {item.nama}
-                                </Link>
+                                {item.url.includes('#') ? (
+                                    <a
+                                        href={item.url}
+                                        className="text-slate-400 hover:text-blue-400 transition-colors"
+                                    >
+                                        {item.nama}
+                                    </a>
+                                ) : (
+                                    <Link
+                                        href={item.url}
+                                        className="text-slate-400 hover:text-blue-400 transition-colors"
+                                    >
+                                        {item.nama}
+                                    </Link>
+                                )}
                             </li>
                         ))}
                     </ul>
@@ -72,7 +84,7 @@ export default function Footer() {
                 {/* Kolom 3: Legalitas & Informasi AdSense */}
                 <div>
                     <h4 className="text-white text-base font-semibold uppercase tracking-wider mb-4">
-                        Informasi & Legal
+                        Informasi &amp; Legal
                     </h4>
                     <ul className="space-y-2.5 text-sm">
                         {halamanLegal.map((item, index) => (
@@ -81,7 +93,7 @@ export default function Footer() {
                                     <a
                                         href={item.url}
                                         target="_blank"
-                                        rel="noreferrer"
+                                        rel="noopener noreferrer"
                                         className="text-slate-400 hover:text-blue-400 transition-colors"
                                     >
                                         {item.nama}
@@ -106,15 +118,15 @@ export default function Footer() {
                     </h4>
                     <ul className="space-y-3 text-sm text-slate-400">
                         <li className="flex items-start gap-2.5">
-                            <span>📍</span>
+                            <span aria-hidden="true">📍</span>
                             <span>{alamat}</span>
                         </li>
                         <li className="flex items-center gap-2.5">
-                            <span>📞</span>
+                            <span aria-hidden="true">📞</span>
                             <span>{telepon}</span>
                         </li>
                         <li className="flex items-center gap-2.5">
-                            <span>✉️</span>
+                            <span aria-hidden="true">✉️</span>
                             <a href={`mailto:${email}`} className="hover:text-blue-400 transition-colors">
                                 {email}
                             </a>
@@ -128,11 +140,11 @@ export default function Footer() {
                 <p>&copy; {new Date().getFullYear()} {namaPerusahaan}. All rights reserved.</p>
                 <div className="flex flex-wrap justify-center gap-3 sm:gap-4">
                     <Link href="/tentang-kami" className="hover:text-slate-300">Tentang Kami</Link>
-                    <span>•</span>
+                    <span aria-hidden="true">•</span>
                     <Link href="/privacy-policy" className="hover:text-slate-300">Privacy Policy</Link>
-                    <span>•</span>
+                    <span aria-hidden="true">•</span>
                     <Link href="/disclaimer" className="hover:text-slate-300">Disclaimer</Link>
-                    <span>•</span>
+                    <span aria-hidden="true">•</span>
                     <Link href="/terms" className="hover:text-slate-300">Terms of Service</Link>
                 </div>
             </div>

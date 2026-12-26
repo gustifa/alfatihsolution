@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { useForm, usePage } from '@inertiajs/react';
+import React, { useRef, useState } from 'react';
+import { router, useForm, usePage } from '@inertiajs/react';
 
 export default function CommentSection({ postSlug, comments = [], commentsCount = 0, flash = {} }) {
     const { auth } = usePage().props;
     const currentUser = auth?.user ?? null;
     const [replyTo, setReplyTo] = useState(null);
+    const textareaRef = useRef(null);
 
     const { data, setData, post, processing, reset, errors } = useForm({
         body: '',
@@ -13,15 +14,25 @@ export default function CommentSection({ postSlug, comments = [], commentsCount 
 
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : `/berita/${postSlug}`;
     const googleLoginUrl = `/auth/google/redirect?redirect=${encodeURIComponent(currentPath)}`;
+    const csrfToken =
+        typeof document !== 'undefined'
+            ? document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            : '';
 
     const handleReplyClick = (comment) => {
         setReplyTo(comment);
         setData('parent_id', comment.id);
+        setTimeout(() => textareaRef.current?.focus(), 0);
     };
 
     const cancelReply = () => {
         setReplyTo(null);
         setData('parent_id', null);
+    };
+
+    const handleLogout = (e) => {
+        e.preventDefault();
+        router.post('/auth/logout', { _token: csrfToken });
     };
 
     const submit = (e) => {
@@ -43,15 +54,11 @@ export default function CommentSection({ postSlug, comments = [], commentsCount 
                 </h2>
 
                 {currentUser && (
-                    <form method="post" action="/auth/logout">
-                        <input
-                            type="hidden"
-                            name="_token"
-                            value={document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''}
-                        />
+                    <form method="post" action="/auth/logout" onSubmit={handleLogout}>
+                        <input type="hidden" name="_token" value={csrfToken} />
                         <button
                             type="submit"
-                            className="text-xs font-medium text-slate-500 hover:text-rose-600"
+                            className="text-xs font-medium text-slate-500 hover:text-rose-600 cursor-pointer"
                         >
                             Keluar ({currentUser.name})
                         </button>
@@ -97,6 +104,9 @@ export default function CommentSection({ postSlug, comments = [], commentsCount 
                                 alt={currentUser.name}
                                 className="h-7 w-7 rounded-full object-cover"
                                 referrerPolicy="no-referrer"
+                                onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                }}
                             />
                         )}
                         <span>
@@ -106,14 +116,21 @@ export default function CommentSection({ postSlug, comments = [], commentsCount 
 
                     {replyTo && (
                         <div className="flex items-center justify-between rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
-                            <span>Membalas komentar <strong>{replyTo.user?.name}</strong></span>
-                            <button type="button" onClick={cancelReply} className="font-semibold underline">
+                            <span>
+                                Membalas komentar <strong>{replyTo.user?.name || 'Pengguna'}</strong>
+                            </span>
+                            <button
+                                type="button"
+                                onClick={cancelReply}
+                                className="font-semibold underline cursor-pointer"
+                            >
                                 Batal
                             </button>
                         </div>
                     )}
 
                     <textarea
+                        ref={textareaRef}
                         rows={3}
                         value={data.body}
                         onChange={(e) => setData('body', e.target.value)}
@@ -127,7 +144,7 @@ export default function CommentSection({ postSlug, comments = [], commentsCount 
                         <button
                             type="submit"
                             disabled={processing}
-                            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+                            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60 cursor-pointer"
                         >
                             {processing ? 'Mengirim...' : 'Kirim Komentar'}
                         </button>
@@ -149,6 +166,9 @@ export default function CommentSection({ postSlug, comments = [], commentsCount 
                                             alt={comment.user.name}
                                             className="h-8 w-8 rounded-full object-cover"
                                             referrerPolicy="no-referrer"
+                                            onError={(e) => {
+                                                e.currentTarget.style.display = 'none';
+                                            }}
                                         />
                                     )}
                                     <span className="text-sm font-semibold text-slate-900">
@@ -158,7 +178,7 @@ export default function CommentSection({ postSlug, comments = [], commentsCount 
                                 <button
                                     type="button"
                                     onClick={() => handleReplyClick(comment)}
-                                    className="text-xs font-medium text-indigo-600 hover:underline"
+                                    className="text-xs font-medium text-indigo-600 hover:underline cursor-pointer"
                                 >
                                     Balas
                                 </button>

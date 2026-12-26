@@ -7,21 +7,22 @@ export default function ScrollToTop() {
 
     useEffect(() => {
         const handleScroll = () => {
-            if (window.scrollY > 300) {
-                setShowScrollTop(true);
-            } else {
-                setShowScrollTop(false);
-            }
+            setShowScrollTop(window.scrollY > 300);
         };
 
-        window.addEventListener('scroll', handleScroll);
+        handleScroll();
+        window.addEventListener('scroll', handleScroll, { passive: true });
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
     const scrollToTop = () => {
+        const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
         window.scrollTo({
             top: 0,
-            behavior: 'smooth'
+            behavior: prefersReducedMotion ? 'auto' : 'smooth',
         });
     };
 
@@ -29,16 +30,18 @@ export default function ScrollToTop() {
         <AnimatePresence>
             {showScrollTop && (
                 <motion.button
-                    initial={{ opacity: 0, y: 20, scale: 0.8 }}
+                    type="button"
+                    initial={{ opacity: 0, y: 20, scale: 0.85 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 20, scale: 0.8 }}
-                    transition={{ duration: 0.3 }}
+                    exit={{ opacity: 0, y: 20, scale: 0.85 }}
+                    transition={{ duration: 0.25 }}
                     onClick={scrollToTop}
-                    className="fixed bottom-8 right-8 z-50 bg-yellow-500 text-blue-900 p-4 rounded-full shadow-2xl hover:bg-yellow-400 hover:-translate-y-1 hover:scale-110 transition-all focus:outline-none flex items-center justify-center"
+                    title="Kembali ke atas"
                     aria-label="Kembali ke Atas"
+                    className="fixed bottom-24 lg:bottom-24 right-4 lg:right-6 z-40 bg-slate-900/90 hover:bg-blue-600 text-white p-3.5 rounded-full shadow-xl border border-white/15 backdrop-blur hover:-translate-y-1 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 flex items-center justify-center cursor-pointer"
                 >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 15l7-7 7 7" />
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 15l7-7 7 7" />
                     </svg>
                 </motion.button>
             )}
