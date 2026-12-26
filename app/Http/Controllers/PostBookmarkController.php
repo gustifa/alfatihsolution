@@ -8,10 +8,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 class PostBookmarkController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $posts = $request->user()
             ->bookmarkedPosts()
@@ -23,8 +24,11 @@ class PostBookmarkController extends Controller
 
         return inertia('BeritaTersimpan', [
             'posts' => $posts,
-        ]);
+        ])
+            ->toResponse($request)
+            ->header('X-Robots-Tag', 'noindex, nofollow');
     }
+
     public function toggle(Request $request, Post $post): JsonResponse|RedirectResponse
     {
         abort_unless($post->status === 'published', 404);

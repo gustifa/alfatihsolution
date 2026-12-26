@@ -1,22 +1,21 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
-use Inertia\Inertia;
 use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\PostBookmarkController;
 use App\Http\Controllers\PostCommentController;
+use App\Http\Controllers\PostLikeController;
 use App\Http\Controllers\PublicController;
-use App\Http\Controllers\TrackingController;
 use App\Models\CompanyProfile;
+use App\Models\GuruStaff;
 use App\Models\Post;
-use App\Models\Service;
-use App\Models\Product;
-use App\Models\ServiceTicket;
 use App\Models\Presensi;
 use App\Models\ProfilSekolah;
-use App\Models\GuruStaff;
 use App\Models\SaranaPrasarana;
+use App\Models\ServiceTicket;
 use App\Models\Siswa;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 /*
 |--------------------------------------------------------------------------
@@ -59,81 +58,52 @@ Route::post('/auth/logout', [GoogleAuthController::class, 'logout'])
 |--------------------------------------------------------------------------
 */
 Route::get('/sitemap.xml', function () {
-    $posts = Post::query()
-        ->where('status', 'published')
-        ->whereNotNull('published_at')
-        ->where('published_at', '<=', now())
-        ->latest('updated_at')
-        ->get(['slug', 'updated_at', 'created_at']);
+    $xml = Cache::remember('sitemap_xml_v1', now()->addMinutes(30), function () {
+        $posts = Post::query()
+            ->where('status', 'published')
+            ->where(function ($q) {
+                $q->whereNull('published_at')
+                    ->orWhere('published_at', '<=', now());
+            })
+            ->latest('updated_at')
+            ->get(['slug', 'updated_at', 'created_at']);
 
-    $services = Schema::hasTable('services')
-        ? Service::where('is_active', true)->get(['slug', 'updated_at', 'created_at'])
-        : collect();
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>';
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
 
-    $products = Schema::hasTable('products')
-        ? Product::where('is_active', true)->get(['slug', 'updated_at', 'created_at'])
-        : collect();
+        $staticUrls = [
+            ['path' => '/', 'freq' => 'daily', 'priority' => '1.0'],
+            ['path' => '/berita', 'freq' => 'daily', 'priority' => '0.9'],
+            ['path' => '/tentang-kami', 'freq' => 'monthly', 'priority' => '0.8'],
+            ['path' => '/privacy-policy', 'freq' => 'yearly', 'priority' => '0.5'],
+            ['path' => '/disclaimer', 'freq' => 'yearly', 'priority' => '0.5'],
+            ['path' => '/terms', 'freq' => 'yearly', 'priority' => '0.5'],
+        ];
 
-    $xml = '<?xml version="1.0" encoding="UTF-8"?>';
-    $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-
-    // Halaman Utama & Statis
-    $staticUrls = [
-        ['path' => '/', 'freq' => 'daily', 'priority' => '1.0'],
-        ['path' => '/berita', 'freq' => 'daily', 'priority' => '0.9'],
-        ['path' => '/tentang-kami', 'freq' => 'monthly', 'priority' => '0.8'],
-        ['path' => '/privacy-policy', 'freq' => 'yearly', 'priority' => '0.5'],
-        ['path' => '/disclaimer', 'freq' => 'yearly', 'priority' => '0.5'],
-        ['path' => '/terms', 'freq' => 'yearly', 'priority' => '0.5'],
-    ];
-
-    foreach ($staticUrls as $item) {
-        $xml .= '<url>';
-        $xml .= '<loc>' . e(url($item['path'])) . '</loc>';
-        $xml .= '<changefreq>' . $item['freq'] . '</changefreq>';
-        $xml .= '<priority>' . $item['priority'] . '</priority>';
-        $xml .= '</url>';
-    }
-
-    // Artikel Blog Published
-    foreach ($posts as $post) {
-        $lastmod = $post->updated_at ?? $post->created_at;
-        $xml .= '<url>';
-        $xml .= '<loc>' . e(url('/berita/' . $post->slug)) . '</loc>';
-        if ($lastmod) {
-            $xml .= '<lastmod>' . $lastmod->toAtomString() . '</lastmod>';
+        foreach ($staticUrls as $item) {
+            $xml .= '<url>';
+            $xml .= '<loc>' . e(url($item['path'])) . '</loc>';
+            $xml .= '<changefreq>' . $item['freq'] . '</changefreq>';
+            $xml .= '<priority>' . $item['priority'] . '</priority>';
+            $xml .= '</url>';
         }
-        $xml .= '<changefreq>weekly</changefreq>';
-        $xml .= '<priority>0.8</priority>';
-        $xml .= '</url>';
-    }
 
-    // Layanan & Produk Aktif (pastikan route /layanan/{slug} & /produk/{slug} tersedia)
-    foreach ($services as $service) {
-        $lastmod = $service->updated_at ?? $service->created_at;
-        $xml .= '<url>';
-        $xml .= '<loc>' . e(url('/layanan/' . $service->slug)) . '</loc>';
-        if ($lastmod) {
-            $xml .= '<lastmod>' . $lastmod->toAtomString() . '</lastmod>';
+        foreach ($posts as $post) {
+            $lastmod = $post->updated_at ?? $post->created_at;
+            $xml .= '<url>';
+            $xml .= '<loc>' . e(url('/berita/' . $post->slug)) . '</loc>';
+            if ($lastmod) {
+                $xml .= '<lastmod>' . $lastmod->toAtomString() . '</lastmod>';
+            }
+            $xml .= '<changefreq>weekly</changefreq>';
+            $xml .= '<priority>0.8</priority>';
+            $xml .= '</url>';
         }
-        $xml .= '<changefreq>monthly</changefreq>';
-        $xml .= '<priority>0.7</priority>';
-        $xml .= '</url>';
-    }
 
-    foreach ($products as $product) {
-        $lastmod = $product->updated_at ?? $product->created_at;
-        $xml .= '<url>';
-        $xml .= '<loc>' . e(url('/produk/' . $product->slug)) . '</loc>';
-        if ($lastmod) {
-            $xml .= '<lastmod>' . $lastmod->toAtomString() . '</lastmod>';
-        }
-        $xml .= '<changefreq>monthly</changefreq>';
-        $xml .= '<priority>0.7</priority>';
-        $xml .= '</url>';
-    }
+        $xml .= '</urlset>';
 
-    $xml .= '</urlset>';
+        return $xml;
+    });
 
     return response($xml, 200)->header('Content-Type', 'application/xml; charset=UTF-8');
 })->name('sitemap');
@@ -144,7 +114,7 @@ Route::get('/tentang-kami', fn () => Inertia::render('About', [
         'title' => 'Tentang Kami - Al-Fatih Solution | Software House & IT Solution',
         'description' => 'Mengenal lebih dekat Al-Fatih Solution, Software House dan penyedia layanan IT di Bukittinggi, Sumatera Barat.',
         'url' => url('/tentang-kami'),
-    ]
+    ],
 ]))->name('about');
 
 Route::get('/privacy-policy', fn () => Inertia::render('Legal/PrivacyPolicy', [
@@ -153,7 +123,7 @@ Route::get('/privacy-policy', fn () => Inertia::render('Legal/PrivacyPolicy', [
         'title' => 'Kebijakan Privasi - Al-Fatih Solution',
         'description' => 'Kebijakan privasi dan perlindungan data pengunjung website Al-Fatih Solution.',
         'url' => url('/privacy-policy'),
-    ]
+    ],
 ]))->name('privacy');
 
 Route::get('/disclaimer', fn () => Inertia::render('Legal/Disclaimer', [
@@ -162,7 +132,7 @@ Route::get('/disclaimer', fn () => Inertia::render('Legal/Disclaimer', [
         'title' => 'Disclaimer - Al-Fatih Solution',
         'description' => 'Sanggahan dan batasan tanggung jawab informasi pada website Al-Fatih Solution.',
         'url' => url('/disclaimer'),
-    ]
+    ],
 ]))->name('disclaimer');
 
 Route::get('/terms', fn () => Inertia::render('Legal/Terms', [
@@ -171,7 +141,7 @@ Route::get('/terms', fn () => Inertia::render('Legal/Terms', [
         'title' => 'Syarat & Ketentuan - Al-Fatih Solution',
         'description' => 'Syarat dan ketentuan penggunaan layanan serta produk digital Al-Fatih Solution.',
         'url' => url('/terms'),
-    ]
+    ],
 ]))->name('terms');
 
 /*
@@ -179,9 +149,7 @@ Route::get('/terms', fn () => Inertia::render('Legal/Terms', [
 | 4. Modul Sistem Informasi Sekolah, Presensi & Cetak Tiket Admin
 |--------------------------------------------------------------------------
 */
-Route::get('/kiosk', function () {
-    return view('kiosk');
-});
+Route::get('/kiosk', fn () => response()->view('kiosk')->header('X-Robots-Tag', 'noindex, nofollow'));
 
 Route::get('/kehadiran', function () {
     $hariIni = now()->toDateString();
@@ -218,14 +186,17 @@ Route::get('/siswa', function () {
 
 Route::get('/admin/service-tickets/{record}/print', function ($record) {
     $ticket = ServiceTicket::findOrFail($record);
-    return view('print.service-ticket', compact('ticket'));
+
+    return response()
+        ->view('print.service-ticket', compact('ticket'))
+        ->header('X-Robots-Tag', 'noindex, nofollow');
 })->name('service-tickets.print')->middleware(['auth']);
 
 Route::middleware(['auth', 'throttle:30,1'])->group(function () {
-    Route::post('/berita/{post:slug}/like', [\App\Http\Controllers\PostLikeController::class, 'toggle'])
+    Route::post('/berita/{post:slug}/like', [PostLikeController::class, 'toggle'])
         ->name('posts.like.toggle');
-    Route::post('/berita/{post:slug}/bookmark', [\App\Http\Controllers\PostBookmarkController::class, 'toggle'])
+    Route::post('/berita/{post:slug}/bookmark', [PostBookmarkController::class, 'toggle'])
         ->name('posts.bookmark.toggle');
-    Route::get('/tersimpan', [\App\Http\Controllers\PostBookmarkController::class, 'index'])
+    Route::get('/tersimpan', [PostBookmarkController::class, 'index'])
         ->name('posts.bookmarks.index');
 });
