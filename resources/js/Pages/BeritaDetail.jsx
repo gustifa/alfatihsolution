@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { Head, Link, usePage } from "@inertiajs/react";
 import { motion, AnimatePresence } from "framer-motion";
+import Swal from "sweetalert2";
 import Navbar from "@/Components/Navbar";
 import Footer from "@/Components/Footer";
 import PostThumbnail from "@/Components/PostThumbnail";
 import CodeBlockViewer from "@/Components/CodeBlockViewer";
 import CommentSection from "@/Components/CommentSection";
+import MobileBottomNav from "./HomeSections/MobileBottomNav";
+import TrackingModal from "./HomeSections/TrackingModal";
 import ScrollToTop from "./HomeSections/ScrollToTop";
 import { fadeInUp, staggerContainer } from "@/Components/Animations";
 
@@ -31,6 +34,12 @@ export default function BeritaDetail({
   const fullUrl = `${baseUrl}${url}`;
   const [currentUrl, setCurrentUrl] = useState(fullUrl);
   const [copied, setCopied] = useState(false);
+
+  // State Modal & Tracking Servis (untuk tombol tengah MobileBottomNav)
+  const [modalTracking, setModalTracking] = useState(false);
+  const [noTiket, setNoTiket] = useState("");
+  const [loadingTrack, setLoadingTrack] = useState(false);
+  const [trackResult, setTrackResult] = useState(null);
 
   // Engagement state
   const [liked, setLiked] = useState(Boolean(isLiked ?? post?.is_liked));
@@ -59,7 +68,6 @@ export default function BeritaDetail({
         ? `${window.location.pathname}${window.location.search}`
         : url || "/berita";
 
-    // Utamakan URL login dari shared props Inertia; fallback ke /admin/login jika /auth/google belum ada
     const baseLogin = props.auth?.loginUrl || "/admin/login";
     const separator = baseLogin.includes("?") ? "&" : "?";
 
@@ -93,6 +101,65 @@ export default function BeritaDetail({
     setTimeout(() => {
       setEngagementNotice((prev) => (prev === message ? null : prev));
     }, 2600);
+  };
+
+  const handleCheckTicket = async (e) => {
+    e.preventDefault();
+
+    if (!noTiket.trim()) {
+      Swal.fire({
+        icon: "warning",
+        title: "Nomor Tiket Kosong",
+        text: "Harap masukkan nomor tiket servis yang tertera di nota perbaikan Anda!",
+        confirmButtonColor: "#2563eb",
+      });
+      return;
+    }
+
+    setLoadingTrack(true);
+    setTrackResult(null);
+
+    try {
+      const token = getCsrfToken();
+      const res = await fetch("/track-service", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-TOKEN": token,
+        },
+        body: JSON.stringify({ no_tiket: noTiket.trim() }),
+      });
+
+      const json = await res.json();
+      if (res.ok) {
+        setTrackResult(json.data);
+        Swal.fire({
+          icon: "success",
+          title: "Tiket Ditemukan!",
+          text: `Perangkat: ${json.data.perangkat} (${json.data.status_servis})`,
+          timer: 2500,
+          showConfirmButton: false,
+        });
+      } else {
+        Swal.fire({
+          icon: "error",
+          title: "Tidak Ditemukan",
+          text:
+            json.message ||
+            "Nomor tiket tidak terdaftar dalam sistem data kami.",
+          confirmButtonColor: "#2563eb",
+        });
+      }
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Gangguan Server",
+        text: "Gagal terhubung ke sistem. Silakan coba beberapa saat lagi.",
+        confirmButtonColor: "#2563eb",
+      });
+    } finally {
+      setLoadingTrack(false);
+    }
   };
 
   const handleToggleLike = async () => {
@@ -209,7 +276,6 @@ export default function BeritaDetail({
   };
   const namaPenulis = formatAuthorName(post?.author?.name);
 
-  // Utamakan reading_time dari DB; fallback hitung kata (200 wpm)
   const wordCount = post?.content
     ? post.content.replace(/<[^>]*>?/gm, " ").trim().split(/\s+/).length
     : 0;
@@ -221,7 +287,6 @@ export default function BeritaDetail({
   const viewsCount = Number(post?.views_count || 0);
   const displayCommentsCount = Number(commentsCount || post?.comments_count || 0);
 
-  // Structured Data JSON-LD (Article + BreadcrumbList)
   const articleSchema = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -275,7 +340,6 @@ export default function BeritaDetail({
     ],
   };
 
-  // Hapus duplikasi gambar thumbnail di konten + render CodeBlockViewer
   const renderContentWithCodeBlocks = (htmlContent) => {
     if (!htmlContent) return null;
 
@@ -372,7 +436,7 @@ export default function BeritaDetail({
   };
 
   return (
-    <div className="bg-gray-50 min-h-screen font-sans text-gray-800 scroll-smooth relative overflow-hidden">
+    <div className="bg-gray-50 min-h-screen font-sans text-gray-800 scroll-smooth relative overflow-hidden pb-24 lg:pb-0">
       <Head title={`${post?.meta_title || post?.title || "Artikel"} | ${namaPerusahaan}`}>
         <script type="application/ld+json">
           {JSON.stringify(articleSchema)}
@@ -492,56 +556,26 @@ export default function BeritaDetail({
             </div>
           )}
 
-          {/* Info Penulis, Tanggal, Waktu Baca & Metrik (Sinyal E-E-A-T) */}
+          {/* Info Penulis, Tanggal, Waktu Baca & Metrik */}
           <div className="px-6 sm:px-10 py-4 border-b border-gray-100 bg-gray-50 flex flex-wrap gap-4 md:gap-6 items-center justify-between text-xs sm:text-sm text-gray-600 font-medium">
             <div className="flex flex-wrap gap-4 md:gap-6 items-center">
               <div className="flex items-center">
-                <svg
-                  className="w-4 h-4 mr-2 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
+                <svg className="w-4 h-4 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 <time dateTime={rawDate}>{tanggalFormat}</time>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <svg
-                  className="w-4 h-4 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                  />
+                <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
                 <span>Ditulis oleh <strong className="text-slate-800">{namaPenulis}</strong></span>
               </div>
 
               <div className="flex items-center gap-1.5 text-slate-500">
-                <svg
-                  className="w-4 h-4 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
+                <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <span>Estimasi baca {readingTime} menit</span>
               </div>
@@ -569,10 +603,7 @@ export default function BeritaDetail({
 
           {/* Isi Konten Artikel */}
           <div className="p-6 sm:p-10">
-            {/* SLOT ADSENSE 1 */}
-            <div className="my-4 text-center overflow-hidden" aria-label="Advertisement">
-              {/* <ins className="adsbygoogle" style={{ display: 'block' }} data-ad-client="ca-pub-XXXXXXXXXXXXXXXX" data-ad-slot="1111111111" data-ad-format="auto" data-full-width-responsive="true"></ins> */}
-            </div>
+            <div className="my-4 text-center overflow-hidden" aria-label="Advertisement" />
 
             <div
               className="prose prose-lg max-w-none text-gray-700 leading-relaxed prose-headings:text-slate-900 prose-headings:font-bold prose-a:text-blue-600 hover:prose-a:text-blue-800
@@ -591,12 +622,9 @@ export default function BeritaDetail({
               {renderContentWithCodeBlocks(post?.content)}
             </div>
 
-            {/* SLOT ADSENSE 2 */}
-            <div className="my-8 text-center overflow-hidden" aria-label="Advertisement">
-              {/* <ins className="adsbygoogle" style={{ display: 'block' }} data-ad-client="ca-pub-XXXXXXXXXXXXXXXX" data-ad-slot="2222222222" data-ad-format="auto" data-full-width-responsive="true"></ins> */}
-            </div>
+            <div className="my-8 text-center overflow-hidden" aria-label="Advertisement" />
 
-            {/* Soft CTA ke Layanan / Produk Al-Fatih Solution */}
+            {/* Soft CTA */}
             <div className="mt-8 p-6 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <h4 className="text-base font-bold text-slate-900">
@@ -646,18 +674,8 @@ export default function BeritaDetail({
                         : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                     }`}
                   >
-                    <svg
-                      className="w-4 h-4"
-                      fill={liked ? "currentColor" : "none"}
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-                      />
+                    <svg className="w-4 h-4" fill={liked ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
                     </svg>
                     <span>{liked ? "Disukai" : "Suka"}</span>
                     <span className="px-1.5 py-0.5 rounded-md bg-black/5 text-xs">
@@ -676,18 +694,8 @@ export default function BeritaDetail({
                         : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                     }`}
                   >
-                    <svg
-                      className="w-4 h-4"
-                      fill={bookmarked ? "currentColor" : "none"}
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"
-                      />
+                    <svg className="w-4 h-4" fill={bookmarked ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
                     </svg>
                     <span>{bookmarked ? "Tersimpan" : "Simpan"}</span>
                   </button>
@@ -812,7 +820,7 @@ export default function BeritaDetail({
               </AnimatePresence>
             </div>
 
-            {/* KOMENTAR & DISKUSI (GOOGLE OAUTH) */}
+            {/* KOMENTAR & DISKUSI */}
             {post?.slug && (
               <CommentSection
                 postSlug={post.slug}
@@ -898,12 +906,7 @@ export default function BeritaDetail({
                       className="text-xs font-bold text-blue-600 group-hover:text-blue-800 flex items-center gap-1 mt-auto"
                     >
                       Baca Selengkapnya
-                      <svg
-                        className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
+                      <svg className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                       </svg>
                     </Link>
@@ -917,6 +920,20 @@ export default function BeritaDetail({
 
       <Footer />
       <ScrollToTop />
+
+      {/* Modal Lacak Servis untuk tombol tengah MobileBottomNav */}
+      <TrackingModal
+        isOpen={modalTracking}
+        onClose={() => setModalTracking(false)}
+        noTiket={noTiket}
+        setNoTiket={setNoTiket}
+        onCheckTicket={handleCheckTicket}
+        loadingTrack={loadingTrack}
+        trackResult={trackResult}
+      />
+
+      {/* Navigasi Bawah Mobile (< 1024px) */}
+      <MobileBottomNav onOpenTracking={() => setModalTracking(true)} />
     </div>
   );
 }

@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import Swal from 'sweetalert2';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 import PostThumbnail from '@/Components/PostThumbnail';
+import MobileBottomNav from './HomeSections/MobileBottomNav';
+import TrackingModal from './HomeSections/TrackingModal';
 
 export default function Berita({ posts, categories = [], filters = {} }) {
     const { profil, auth } = usePage().props;
@@ -14,6 +17,74 @@ export default function Berita({ posts, categories = [], filters = {} }) {
     const paginationLinks = posts?.links || [];
 
     const [searchQuery, setSearchQuery] = useState(filters?.q || '');
+
+    // State Modal & Tracking Servis (untuk tombol tengah MobileBottomNav)
+    const [modalTracking, setModalTracking] = useState(false);
+    const [noTiket, setNoTiket] = useState('');
+    const [loadingTrack, setLoadingTrack] = useState(false);
+    const [trackResult, setTrackResult] = useState(null);
+
+    const handleCheckTicket = async (e) => {
+        e.preventDefault();
+
+        if (!noTiket.trim()) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Nomor Tiket Kosong',
+                text: 'Harap masukkan nomor tiket servis yang tertera di nota perbaikan Anda!',
+                confirmButtonColor: '#2563eb',
+            });
+            return;
+        }
+
+        setLoadingTrack(true);
+        setTrackResult(null);
+
+        try {
+            const token =
+                document
+                    .querySelector('meta[name="csrf-token"]')
+                    ?.getAttribute('content') || '';
+            const res = await fetch('/track-service', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': token,
+                },
+                body: JSON.stringify({ no_tiket: noTiket.trim() }),
+            });
+
+            const json = await res.json();
+            if (res.ok) {
+                setTrackResult(json.data);
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Tiket Ditemukan!',
+                    text: `Perangkat: ${json.data.perangkat} (${json.data.status_servis})`,
+                    timer: 2500,
+                    showConfirmButton: false,
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Tidak Ditemukan',
+                    text:
+                        json.message ||
+                        'Nomor tiket tidak terdaftar dalam sistem data kami.',
+                    confirmButtonColor: '#2563eb',
+                });
+            }
+        } catch (err) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Gangguan Server',
+                text: 'Gagal terhubung ke sistem. Silakan coba beberapa saat lagi.',
+                confirmButtonColor: '#2563eb',
+            });
+        } finally {
+            setLoadingTrack(false);
+        }
+    };
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -85,7 +156,7 @@ export default function Berita({ posts, categories = [], filters = {} }) {
     );
 
     return (
-        <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+        <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 pb-24 lg:pb-0">
             <Head title={`Blog, Tutorial & Artikel IT | ${namaPerusahaan}`} />
 
             {/* Navbar Dinamis */}
@@ -393,6 +464,20 @@ export default function Berita({ posts, categories = [], filters = {} }) {
 
             {/* Footer Terpadu (Lengkap dengan Link Legal AdSense) */}
             <Footer />
+
+            {/* Modal Lacak Servis untuk tombol tengah MobileBottomNav */}
+            <TrackingModal
+                isOpen={modalTracking}
+                onClose={() => setModalTracking(false)}
+                noTiket={noTiket}
+                setNoTiket={setNoTiket}
+                onCheckTicket={handleCheckTicket}
+                loadingTrack={loadingTrack}
+                trackResult={trackResult}
+            />
+
+            {/* Navigasi Bawah Mobile (< 1024px) */}
+            <MobileBottomNav onOpenTracking={() => setModalTracking(true)} />
         </div>
     );
 }
