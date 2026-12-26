@@ -1,5 +1,14 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, router, usePage } from "@inertiajs/react";
+
+const resolveLogoUrl = (logo) => {
+  if (!logo) return null;
+  if (/^https?:\/\//i.test(logo)) return logo;
+  const cleaned = String(logo)
+    .replace(/^\/?storage\//, "")
+    .replace(/^\/+/, "");
+  return `/storage/${cleaned}`;
+};
 
 export default function MobileSuperAppHero({
   company,
@@ -9,6 +18,13 @@ export default function MobileSuperAppHero({
   const { auth } = usePage().props;
   const user = auth?.user;
   const [searchQuery, setSearchQuery] = useState("");
+  const [logoError, setLogoError] = useState(false);
+
+  const logoUrl = resolveLogoUrl(company?.logo);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [company?.logo]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -28,10 +44,11 @@ export default function MobileSuperAppHero({
       {/* 1. Baris Header & Bantuan */}
       <div className="flex items-center justify-between gap-2 mb-3.5">
         <div className="flex items-center gap-2 min-w-0">
-          {company.logo ? (
+          {logoUrl && !logoError ? (
             <img
-              src={`/storage/${company.logo}`}
+              src={logoUrl}
               alt={company.nama}
+              onError={() => setLogoError(true)}
               className="w-8 h-8 rounded-lg object-contain bg-white p-1 border border-slate-200 shrink-0"
             />
           ) : (
@@ -74,10 +91,7 @@ export default function MobileSuperAppHero({
           </div>
         </div>
 
-        <a
-          href="/admin"
-          className="text-right shrink-0 group"
-        >
+        <a href="/admin" className="text-right shrink-0 group">
           <span className="block text-[10px] text-slate-500">Area Klien</span>
           <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 group-active:opacity-75">
             {user ? "Buka Dasbor" : "Hubungkan"}
