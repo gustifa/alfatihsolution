@@ -1,5 +1,29 @@
 import React, { useEffect, useRef, useState } from "react";
 
+function decodeHtmlEntities(text) {
+  if (!text || typeof document === "undefined") return text;
+  const textarea = document.createElement("textarea");
+  textarea.innerHTML = text;
+  return textarea.value;
+}
+
+function sanitizeCodeContent(raw) {
+  if (!raw || typeof raw !== "string") return "";
+
+  const withBreaks = raw
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\/\s*(p|div|li|tr)\s*>/gi, "\n");
+
+  const stripped = /<[a-z][\s\S]*>/i.test(withBreaks)
+    ? withBreaks.replace(/<[^>]+>/g, "")
+    : withBreaks;
+
+  return decodeHtmlEntities(stripped)
+    .replace(/\r\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trimEnd();
+}
+
 export default function CodeBlockViewer({
   code = "",
   language = "Code / Script",
@@ -9,7 +33,7 @@ export default function CodeBlockViewer({
   const [copied, setCopied] = useState(false);
   const copyTimeoutRef = useRef(null);
 
-  const normalizedCode = code ?? "";
+  const normalizedCode = sanitizeCodeContent(code);
   const lineCount = normalizedCode ? normalizedCode.split("\n").length : 0;
 
   useEffect(() => {
@@ -61,7 +85,7 @@ export default function CodeBlockViewer({
   };
 
   return (
-    <div className="my-6 rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 shadow-lg not-prose">
+    <div className="my-6 rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 shadow-lg not-prose min-w-0">
       {/* Header Bar Blok Kode */}
       <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800 text-xs">
         <div className="flex items-center gap-2 min-w-0">
@@ -137,7 +161,7 @@ export default function CodeBlockViewer({
 
       {/* Isi Kode Utuh */}
       {isVisible ? (
-        <pre className="p-4 sm:p-5 overflow-x-auto text-xs sm:text-sm font-mono text-slate-100 leading-relaxed whitespace-pre">
+        <pre className="p-4 sm:p-5 overflow-x-auto text-xs sm:text-sm font-mono text-slate-100 leading-relaxed whitespace-pre max-w-full">
           <code>{normalizedCode}</code>
         </pre>
       ) : (
