@@ -1,80 +1,28 @@
-import React, { useState } from 'react';
-import { Head, Link, usePage } from '@inertiajs/react';
+import React from 'react';
+import { Head, Link } from '@inertiajs/react';
 
-export default function About({ company = null, seo = null }) {
-    const { props } = usePage();
-    const profil = props?.profil || {};
-    const [logoError, setLogoError] = useState(false);
-
-    const companyName =
-        company?.nama_perusahaan ||
-        profil?.nama ||
-        'Situs Ini';
-
-    const slogan =
-        company?.slogan ||
-        profil?.slogan ||
-        'Solusi Digital, Edukasi & Layanan IT';
-
-    const whatsappRaw =
-        company?.whatsapp_admin ||
-        profil?.whatsapp_admin ||
-        company?.telepon ||
-        profil?.telepon ||
-        '';
-    const whatsapp = String(whatsappRaw).replace(/[^0-9]/g, '');
-
-    const email =
-        company?.email ||
-        profil?.email ||
-        null;
-
-    const address =
-        company?.alamat ||
-        profil?.alamat ||
-        'Indonesia';
-
-    const origin =
-        typeof window !== 'undefined' ? window.location.origin : '';
-
-    const rawLogo = company?.logo || profil?.logo || null;
-    const logoUrl = rawLogo
-        ? rawLogo.startsWith('http') || rawLogo.startsWith('/')
-            ? rawLogo
-            : `/storage/${rawLogo}`
-        : null;
-
-    const canonicalUrl =
-        seo?.canonical ||
-        (origin ? `${origin}/tentang-kami` : '/tentang-kami');
-
-    const isAlFatihBrand = /al-?fatih/i.test(companyName);
-    const monogramLabel = companyName
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((word) => word[0])
-        .join('')
-        .slice(0, 3)
-        .toUpperCase() || 'GT';
-
-    const monogramMeaning = isAlFatihBrand
-        ? 'Melambangkan fondasi awal (Al-Fatih yang bermakna pembuka jalan atau perintis) serta struktur arsitektur sistem yang presisi dan bertumbuh.'
-        : `Melambangkan identitas utama ${companyName} sebagai fondasi arsitektur sistem, kejelasan materi pembelajaran, dan pertumbuhan yang berkelanjutan.`;
+export default function About({ company }) {
+    const companyName = company?.nama_perusahaan || 'Al-Fatih Solution';
+    const slogan = company?.slogan || 'Software House & IT Solution';
+    const whatsapp = company?.whatsapp_admin || '6285274817886';
+    const email = company?.email || 'admin@alfatihsolution.com';
+    const address = company?.alamat || 'Bukittinggi, Sumatera Barat, Indonesia';
+    const logoUrl = company?.logo ? `/storage/${company.logo}` : '/images/logo.png';
 
     const structuredData = {
         '@context': 'https://schema.org',
         '@type': 'ProfessionalService',
         name: companyName,
         description:
-            seo?.description ||
-            `Penyedia layanan pengembangan web & aplikasi, modul ajar, serta servis perangkat IT untuk ${companyName}.`,
-        ...(origin ? { url: origin } : {}),
-        ...(logoUrl ? { logo: origin ? `${origin}${logoUrl.startsWith('/') ? logoUrl : `/${logoUrl}`}` : logoUrl } : {}),
-        ...(email ? { email } : {}),
-        ...(whatsapp ? { telephone: `+${whatsapp}` } : {}),
+            'Software House, penyedia modul ajar Kurikulum Merdeka, dan layanan servis perangkat IT terpercaya di Bukittinggi, Sumatera Barat.',
+        url: typeof window !== 'undefined' ? window.location.origin : 'https://alfatihsolution.com',
+        logo: logoUrl,
+        email: email,
+        telephone: `+${whatsapp}`,
         address: {
             '@type': 'PostalAddress',
-            streetAddress: address,
+            addressLocality: 'Bukittinggi',
+            addressRegion: 'Sumatera Barat',
             addressCountry: 'ID',
         },
     };
@@ -82,16 +30,16 @@ export default function About({ company = null, seo = null }) {
     return (
         <>
             <Head>
-                <title>{seo?.title || `Tentang Kami - ${companyName} | ${slogan}`}</title>
+                <title>{`Tentang Kami - ${companyName} | ${slogan}`}</title>
                 <meta
                     name="description"
-                    content={
-                        seo?.description ||
-                        `Mengenal lebih dekat ${companyName}, mitra transformasi digital yang melayani pembuatan website & aplikasi, penyediaan modul ajar, serta servis perangkat IT.`
-                    }
+                    content={`Mengenal lebih dekat ${companyName}, mitra transformasi digital di Bukittinggi yang melayani pembuatan website & aplikasi, penyediaan modul ajar Kurikulum Merdeka, serta servis perangkat IT.`}
                 />
-                {seo?.keywords && <meta name="keywords" content={seo.keywords} />}
-                <link rel="canonical" href={canonicalUrl} />
+                <meta
+                    name="keywords"
+                    content="Al-Fatih Solution, Software House Bukittinggi, Jasa Pembuatan Website Sumatera Barat, Modul Ajar Kurikulum Merdeka, Servis Komputer Bukittinggi"
+                />
+                <link rel="canonical" href="https://alfatihsolution.com/tentang-kami" />
                 <script type="application/ld+json">{JSON.stringify(structuredData)}</script>
             </Head>
 
@@ -100,7 +48,7 @@ export default function About({ company = null, seo = null }) {
                 <section className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white py-16 px-4">
                     <div className="max-w-5xl mx-auto text-center">
                         <span className="inline-block px-3.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-cyan-300 border border-indigo-400/30 mb-4">
-                            Profil &amp; Identitas Perusahaan
+                            Profil & Identitas Perusahaan
                         </span>
                         <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4">
                             Tentang {companyName}
@@ -144,7 +92,7 @@ export default function About({ company = null, seo = null }) {
                                     💻
                                 </div>
                                 <h3 className="text-lg font-bold text-slate-900 mb-2">
-                                    Pengembangan Web &amp; Aplikasi
+                                    Pengembangan Web & Aplikasi
                                 </h3>
                                 <p className="text-sm text-slate-600 leading-relaxed">
                                     Perancangan website profil perusahaan, portal sekolah, sistem informasi manajemen,
@@ -157,11 +105,11 @@ export default function About({ company = null, seo = null }) {
                                     📚
                                 </div>
                                 <h3 className="text-lg font-bold text-slate-900 mb-2">
-                                    Perangkat &amp; Modul Ajar
+                                    Perangkat & Modul Ajar
                                 </h3>
                                 <p className="text-sm text-slate-600 leading-relaxed">
-                                    Penyediaan modul ajar terstruktur sesuai kurikulum, Lembar Kerja Peserta Didik
-                                    (LKPD), serta <em>source code</em> edukatif untuk mendukung pembelajaran IT.
+                                    Penyediaan modul ajar terstruktur sesuai Kurikulum Merdeka, Lembar Kerja Peserta
+                                    Didik (LKPD), serta <em>source code</em> edukatif untuk mendukung pembelajaran IT.
                                 </p>
                             </div>
 
@@ -170,7 +118,7 @@ export default function About({ company = null, seo = null }) {
                                     🛠️
                                 </div>
                                 <h3 className="text-lg font-bold text-slate-900 mb-2">
-                                    Servis &amp; Pemeliharaan IT
+                                    Servis & Pemeliharaan IT
                                 </h3>
                                 <p className="text-sm text-slate-600 leading-relaxed">
                                     Diagnosa dan perbaikan komputer, laptop, maupun PC All-in-One secara profesional
@@ -184,19 +132,12 @@ export default function About({ company = null, seo = null }) {
                     <section className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200/80">
                         <div className="grid md:grid-cols-12 gap-8 items-center">
                             <div className="md:col-span-4 flex flex-col items-center justify-center bg-slate-50 rounded-2xl p-6 border border-slate-200/60">
-                                {logoUrl && !logoError ? (
-                                    <img
-                                        src={logoUrl}
-                                        alt={`Logo Resmi ${companyName}`}
-                                        onError={() => setLogoError(true)}
-                                        className="w-40 h-40 object-contain mb-3"
-                                    />
-                                ) : (
-                                    <div className="w-24 h-24 rounded-2xl bg-indigo-600 text-white font-extrabold text-2xl flex items-center justify-center mb-3 shadow-sm">
-                                        {monogramLabel}
-                                    </div>
-                                )}
-                                <span className="text-xs font-semibold text-slate-500 text-center">
+                                <img
+                                    src={logoUrl}
+                                    alt={`Logo Resmi ${companyName}`}
+                                    className="w-40 h-40 object-contain mb-3"
+                                />
+                                <span className="text-xs font-semibold text-slate-500">
                                     Identitas Visual Resmi {companyName}
                                 </span>
                             </div>
@@ -213,14 +154,15 @@ export default function About({ company = null, seo = null }) {
                                     <li className="flex gap-3">
                                         <span className="text-indigo-600 font-bold">•</span>
                                         <span>
-                                            <strong className="text-slate-900">Monogram Geometris Identitas:</strong>{' '}
-                                            {monogramMeaning}
+                                            <strong className="text-slate-900">Monogram Geometris Huruf &ldquo;A&rdquo;:</strong>{' '}
+                                            Melambangkan fondasi awal (<em>Al-Fatih</em> yang bermakna pembuka jalan
+                                            atau perintis) serta struktur arsitektur sistem yang presisi dan bertumbuh.
                                         </span>
                                     </li>
                                     <li className="flex gap-3">
                                         <span className="text-cyan-600 font-bold">•</span>
                                         <span>
-                                            <strong className="text-slate-900">Palet Warna Biru Royal &amp; Cyan Cerah:</strong>{' '}
+                                            <strong className="text-slate-900">Palet Warna Biru Royal & Cyan Cerah:</strong>{' '}
                                             Biru royal menggambarkan kepercayaan, stabilitas, dan keandalan teknis,
                                             sedangkan aksen cyan cerah melambangkan kreativitas dan kecepatan adaptasi
                                             teknologi.
@@ -241,7 +183,7 @@ export default function About({ company = null, seo = null }) {
 
                     {/* 4. Komitmen & Nilai Kerja */}
                     <section className="bg-indigo-50/70 rounded-2xl p-6 md:p-8 border border-indigo-100">
-                        <h2 className="text-2xl font-bold text-slate-900 mb-4">Komitmen &amp; Nilai Kerja Kami</h2>
+                        <h2 className="text-2xl font-bold text-slate-900 mb-4">Komitmen & Nilai Kerja Kami</h2>
                         <div className="grid md:grid-cols-3 gap-6 text-sm text-slate-700">
                             <div>
                                 <h3 className="font-bold text-indigo-950 mb-1">1. Solusi Tepat Guna</h3>
@@ -258,7 +200,7 @@ export default function About({ company = null, seo = null }) {
                                 </p>
                             </div>
                             <div>
-                                <h3 className="font-bold text-indigo-950 mb-1">3. Edukasi &amp; Berbagi Wawasan</h3>
+                                <h3 className="font-bold text-indigo-950 mb-1">3. Edukasi & Berbagi Wawasan</h3>
                                 <p className="leading-relaxed">
                                     Melalui kanal blog dan tutorial, kami berkomitmen membagikan panduan praktis seputar
                                     pemrograman, perangkat ajar, dan perawatan IT.
@@ -268,20 +210,8 @@ export default function About({ company = null, seo = null }) {
 
                         <div className="mt-8 pt-6 border-t border-indigo-200/60 flex flex-wrap items-center justify-between gap-4">
                             <div className="text-sm text-slate-600">
-                                Punya pertanyaan atau ingin berkonsultasi proyek?{' '}
-                                {email ? (
-                                    <>
-                                        Hubungi kami di{' '}
-                                        <a
-                                            href={`mailto:${email}`}
-                                            className="font-semibold text-slate-900 hover:underline"
-                                        >
-                                            {email}
-                                        </a>
-                                    </>
-                                ) : (
-                                    'Silakan hubungi kami melalui kanal resmi yang tersedia.'
-                                )}
+                                Punya pertanyaan atau ingin berkonsultasi proyek? Hubungi kami di{' '}
+                                <strong className="text-slate-900">{email}</strong>
                             </div>
                             <div className="flex gap-3">
                                 <Link
@@ -290,23 +220,14 @@ export default function About({ company = null, seo = null }) {
                                 >
                                     Kembali ke Beranda
                                 </Link>
-                                {whatsapp ? (
-                                    <a
-                                        href={`https://wa.me/${whatsapp}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition"
-                                    >
-                                        Hubungi via WhatsApp
-                                    </a>
-                                ) : (
-                                    <Link
-                                        href="/kontak"
-                                        className="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition"
-                                    >
-                                        Halaman Kontak
-                                    </Link>
-                                )}
+                                <a
+                                    href={`https://wa.me/${whatsapp}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition"
+                                >
+                                    Hubungi via WhatsApp
+                                </a>
                             </div>
                         </div>
                     </section>
