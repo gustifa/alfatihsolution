@@ -3,6 +3,19 @@ import { Head, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 
+const formatIndonesianDate = (value) => {
+    if (!value) return null;
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+
+    return new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    }).format(date);
+};
+
 export default function Terms({ company = null, legalMeta = null, seo = null }) {
     const { props } = usePage();
     const profil = props?.profil || {};
@@ -23,13 +36,13 @@ export default function Terms({ company = null, legalMeta = null, seo = null }) 
         profil?.email ||
         null;
 
-    const updatedAt =
+    const rawUpdatedAt =
         legalMeta?.updatedAt ||
         company?.updated_at ||
         null;
 
-    const showItServices =
-        legalMeta?.hasItServices ?? true;
+    const formattedUpdatedAt = formatIndonesianDate(rawUpdatedAt);
+    const showItServices = legalMeta?.hasItServices ?? true;
 
     const pageTitle =
         seo?.title || `Syarat & Ketentuan (Terms of Service) - ${brandName}`;
@@ -52,9 +65,9 @@ export default function Terms({ company = null, legalMeta = null, seo = null }) 
                     <h1 className="text-3xl font-bold text-slate-900">
                         Syarat &amp; Ketentuan (Terms of Service)
                     </h1>
-                    {updatedAt && (
+                    {formattedUpdatedAt && (
                         <p className="text-sm text-gray-500 mt-1">
-                            Terakhir diperbarui: {updatedAt}
+                            Terakhir diperbarui: {formattedUpdatedAt}
                         </p>
                     )}
                 </div>
